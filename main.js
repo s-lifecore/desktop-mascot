@@ -56,8 +56,30 @@ let settings = {};
 // ---- キャラクター ----
 // 選び方：ふだんは日替わりで自動。メニューで選び直すとその日だけその子になり、
 // 「この子に固定する」をオンにすると、日付が変わってもその子のまま。
+// 自分で追加したキャラは、書き込める場所（ユーザーデータ\custom）に保存する
+const customDir = () => path.join(app.getPath('userData'), 'custom');
+const customJson = () => path.join(customDir(), 'custom.json');
+function loadCustom() {
+  try {
+    return JSON.parse(fs.readFileSync(customJson(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+function saveCustom(c) {
+  fs.mkdirSync(customDir(), { recursive: true });
+  fs.writeFileSync(customJson(), JSON.stringify(c, null, 1));
+}
+
 function loadCharacters() {
-  return JSON.parse(fs.readFileSync(path.join(CHAR_DIR, 'characters.json'), 'utf8'));
+  const builtIn = JSON.parse(fs.readFileSync(path.join(CHAR_DIR, 'characters.json'), 'utf8'));
+  const custom = {};
+  for (const [k, v] of Object.entries(loadCustom())) custom[k] = { ...v, group: '自分のキャラ', custom: true };
+  // 自分のキャラをメニューの先頭に出す
+  return { ...custom, ...builtIn };
+}
+function characterImagePath(c) {
+  return c.custom ? path.join(customDir(), c.file) : path.join(CHAR_DIR, c.file);
 }
 
 function today() {
@@ -127,7 +149,94 @@ ipcMain.handle('get-characters', () => {
 // 画像は使うときに1枚ずつ渡す（人数が多いので、起動時に全部は読まない）
 ipcMain.handle('get-character-image', (_e, name) => {
   const c = loadCharacters()[name];
-  return c ? fs.readFileSync(path.join(CHAR_DIR, c.file)) : null;
+  try {
+    return c ? fs.readFileSync(characterImagePath(c)) : null;
+  } catch {
+    return null;
+  }
+});
+
+// ---- 自分のキャラを追加・直す ----
+let setupWin = null;
+function openSetup(job) {
+  if (setupWin) setupWin.close();
+  setupWin = new BrowserWindow({
+    width: 640,
+    height: 800,
+    title: '自分のキャラを設定',
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'setup-preload.js') },
+  });
+  setupWin.loadFile(path.join(__dirname, 'setup.html'));
+  setupWin.webContents.once('did-finish-load', () => setupWin.webContents.send('setup-load', job));
+  setupWin.on('closed', () => (setupWin = null));
+}
+
+async function addCustomCharacter() {
+  const r = await dialog.showOpenDialog({
+    title: 'キャラの画像を選んでください',
+    properties: ['openFile'],
+    filters: [{ name: '画像', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+  const p = r.filePaths[0];
+  openSetup({ key: null, label: path.basename(p, path.extname(p)), bytes: fs.readFileSync(p) });
+}
+
+function editCustomCharacter(name) {
+  const c = loadCustom()[name];
+  if (!c) return;
+  openSetup({ key: name, label: c.label, cfg: c, bytes: fs.readFileSync(path.join(customDir(), c.file)) });
+}
+
+async function removeCustomCharacter(name) {
+  const all = loadCustom();
+  const c = all[name];
+  if (!c) return;
+  const r = await dialog.showMessageBox({
+    type: 'question',
+    buttons: ['外す', 'やめる'],
+    defaultId: 1,
+    cancelId: 1,
+    message: `「${c.label}」を外しますか？`,
+    detail: '追加した画像も消えます。元の画像ファイルはそのまま残ります。',
+  });
+  if (r.response !== 0) return;
+  try {
+    fs.unlinkSync(path.join(customDir(), c.file));
+  } catch {}
+  delete all[name];
+  saveCustom(all);
+  if (currentCharacter() === name || shownCharacter === name) backToDaily();
+}
+
+ipcMain.on('setup-save', (_e, { key, png, cfg }) => {
+  const all = loadCustom();
+  const name = key || `custom_${Date.now()}`;
+  const file = `${name}.png`;
+  fs.mkdirSync(customDir(), { recursive: true });
+  fs.writeFileSync(path.join(customDir(), file), Buffer.from(png));
+  all[name] = { ...cfg, file };
+  saveCustom(all);
+  if (setupWin) setupWin.close();
+  // 追加・直したキャラをすぐに出す
+  shownCharacter = null;
+  chooseCharacter(name);
+});
+function customMenu() {
+  const cur = currentCharacter();
+  const isCustom = !!loadCustom()[cur];
+  return [
+    { label: '画像から追加…', click: addCustomCharacter },
+    { type: 'separator' },
+    { label: 'いまの子の目と口を直す…', enabled: isCustom, click: () => editCustomCharacter(cur) },
+    { label: 'いまの子を外す…', enabled: isCustom, click: () => removeCustomCharacter(cur) },
+    { label: '（直す・外すは、自分で追加した子のときだけ使えます）', enabled: false },
+  ];
+}
+
+ipcMain.on('setup-cancel', () => {
+  if (setupWin) setupWin.close();
 });
 ipcMain.on('character-shown', (_e, name) => {
   shownCharacter = name;
@@ -387,6 +496,7 @@ ipcMain.on('show-menu', () => {
     },
     { type: 'separator' },
     { label: 'キャラを変える', submenu: characterMenu() },
+    { label: '自分のキャラ', submenu: customMenu() },
     { label: '大きさ', submenu: sizeMenu() },
     { label: 'songs フォルダを開く', click: () => shell.openPath(SONG_DIR) },
     { type: 'separator' },

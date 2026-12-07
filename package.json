@@ -1,7 +1,7 @@
 {
   "name": "desktop-mascot",
   "productName": "DesktopMascot",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
   "author": "Sudo Takumi",
   "main": "main.js",
@@ -31,6 +31,9 @@
       "preload.js",
       "renderer.js",
       "index.html",
+      "setup-preload.js",
+      "setup.js",
+      "setup.html",
       "player.js",
       "nowplaying.ps1",
       "package.json",

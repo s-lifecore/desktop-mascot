@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:" />
+  <title>自分のキャラを設定</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px 18px 18px;
+      font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+      font-size: 14px;
+      color: #222;
+      background: #f6f6f8;
+    }
+    h1 { font-size: 17px; margin: 0 0 10px; font-weight: 600; }
+    .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+    label { white-space: nowrap; }
+    input[type="text"] { flex: 1; padding: 6px 8px; border: 1px solid #bbb; border-radius: 6px; font-size: 14px; }
+    input[type="range"] { flex: 1; }
+    #stage {
+      width: 100%;
+      height: 380px;
+      border-radius: 10px;
+      border: 1px solid #ccc;
+      /* 透明な部分がわかるように市松模様 */
+      background-color: #fff;
+      background-image:
+        linear-gradient(45deg, #e6e6ea 25%, transparent 25%, transparent 75%, #e6e6ea 75%),
+        linear-gradient(45deg, #e6e6ea 25%, transparent 25%, transparent 75%, #e6e6ea 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 10px 10px;
+      cursor: crosshair;
+      display: block;
+    }
+    #step {
+      margin: 10px 0 4px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #e8f1ff;
+      color: #123d7a;
+      font-weight: 600;
+    }
+    .hint { color: #666; font-size: 12px; }
+    .buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; flex-wrap: wrap; }
+    button {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid #aaa;
+      background: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button.primary { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
+    button:disabled { opacity: 0.45; cursor: default; }
+    #bgrow.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1 id="title">自分のキャラを追加</h1>
+
+  <div class="row">
+    <label for="name">名前</label>
+    <input id="name" type="text" maxlength="30" />
+  </div>
+
+  <div class="row" id="bgrow">
+    <label><input id="removeBg" type="checkbox" /> 背景を消す</label>
+    <label title="髪のすき間など、まわりを囲まれた背景も消します。服や髪が背景と同じ色だと、そこまで消えることがあります"><input id="holes" type="checkbox" /> すき間も消す</label>
+    <label for="tol">消す強さ</label>
+    <input id="tol" type="range" min="4" max="80" value="28" />
+  </div>
+
+  <canvas id="stage"></canvas>
+
+  <div id="step"></div>
+  <div class="row">
+    <label for="eyeSize">目の大きさ</label>
+    <input id="eyeSize" type="range" min="4" max="80" value="15" />
+    <button id="redo">目と口をやり直す</button>
+  </div>
+  <div class="hint">
+    まばたきは、目の丸の中を肌の色で上から塗って描きます。丸が黒目と白目をちょうど囲むくらいに合わせてください。<br />
+    目を閉じている絵・横を向いている絵は、目と口を設定せずに「揺れのみ」で保存するのがおすすめです。
+  </div>
+
+  <div class="buttons">
+    <button id="cancel">キャンセル</button>
+    <button id="saveSway">目と口なしで保存（揺れのみ）</button>
+    <button id="save" class="primary" disabled>保存する</button>
+  </div>
+
+  <script src="./setup.js"></script>
+</body>
+</html>

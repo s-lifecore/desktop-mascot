@@ -661,7 +661,13 @@ window.addEventListener('keydown', (e) => {
 // ---------- メインプロセスとのやりとり ----------
 window.desk.onPlay((song) => play(song).catch((err) => console.error('再生できません:', err)));
 window.desk.onStop(stop);
-window.desk.onSetCharacter((name) => setCharacter(name));
+// キャラが変わるときは設定を読み直す（自分のキャラを追加・直したときに、新しい設定を使うため）
+window.desk.onSetCharacter(async (name) => {
+  try {
+    config = (await window.desk.getCharacters()).config;
+  } catch {}
+  setCharacter(name);
+});
 window.desk.onNowPlaying((info) => {
   nowPlaying = info;
 });
