@@ -38,17 +38,29 @@
       font-size: 12px;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.3s;
       z-index: 2;
     }
     #now.show { opacity: 1; }
+    /* 長い曲名は中で横に流す。流れているときだけ、左右の端をふわっと消す */
+    #now .clip { overflow: hidden; }
+    #now .track { display: inline-block; will-change: transform; }
+    #now .gap { display: inline-block; width: 2.5em; }
+    #now.scroll .clip {
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 8px, #000 calc(100% - 8px), transparent 100%);
+    }
+    /* 頭で止まっているあいだは、左端は消さない（「♪」がうすくならないように） */
+    #now.scroll.atstart .clip {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 8px), transparent 100%);
+      mask-image: linear-gradient(to right, #000 calc(100% - 8px), transparent 100%);
+    }
   </style>
 </head>
 <body>
-  <div id="now"></div>
+  <div id="now"><div class="clip"><span class="track"></span></div></div>
   <canvas id="vrm"></canvas>
   <canvas id="l2d"></canvas>
   <canvas id="c"></canvas>

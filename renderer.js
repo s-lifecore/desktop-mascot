@@ -376,11 +376,50 @@ function updateLabel(now, musicOn) {
     text = '♪ ' + nowPlaying.title + (nowPlaying.artist ? ' / ' + nowPlaying.artist : '');
   }
   if (text) {
-    if (nowEl.textContent !== text) nowEl.textContent = text;
+    if (marquee.text !== text) setMarqueeText(text);
     nowEl.classList.add('show');
+    stepMarquee(now);
   } else {
     nowEl.classList.remove('show');
   }
+}
+
+// ---- 長い曲名を横に流す ----
+// 枠に収まらないときだけ、「2秒止まる → 左へ流れる → 1周して頭に戻る」をくり返す。
+// 文字を2つ並べておき、ちょうど1つ分ずらしたところで頭に戻すので、つなぎ目は見えない
+const MARQUEE_PAUSE = 2000; // 頭で止まっている時間（ミリ秒）
+const MARQUEE_SPEED = 32; // 流れる速さ（ピクセル／秒）
+const marquee = { text: null, scroll: false, cycle: 0, start: 0 };
+const marqueeTrack = nowEl.querySelector('.track');
+const marqueeClip = nowEl.querySelector('.clip');
+function setMarqueeText(text) {
+  marquee.text = text;
+  marqueeTrack.style.transform = '';
+  marqueeTrack.replaceChildren(document.createTextNode(text));
+  // 枠のいちばん広い幅（max-width）に収まるかで決める
+  const maxW = parseFloat(getComputedStyle(nowEl).maxWidth) || W * 0.92;
+  const pad = 24; // 左右の padding
+  const textW = marqueeTrack.getBoundingClientRect().width;
+  marquee.scroll = textW > maxW - pad;
+  nowEl.classList.toggle('scroll', marquee.scroll);
+  if (marquee.scroll) {
+    const gap = document.createElement('span');
+    gap.className = 'gap';
+    marqueeTrack.append(gap, document.createTextNode(text));
+    marquee.cycle = textW + gap.getBoundingClientRect().width;
+    marqueeClip.style.width = `${maxW - pad}px`;
+  } else {
+    marqueeClip.style.width = '';
+  }
+  marquee.start = performance.now();
+}
+function stepMarquee(now) {
+  if (!marquee.scroll) return;
+  const moveMs = (marquee.cycle / MARQUEE_SPEED) * 1000;
+  const t = (now - marquee.start) % (MARQUEE_PAUSE + moveMs);
+  const x = t < MARQUEE_PAUSE ? 0 : ((t - MARQUEE_PAUSE) / 1000) * MARQUEE_SPEED;
+  marqueeTrack.style.transform = `translateX(${-x.toFixed(1)}px)`;
+  nowEl.classList.toggle('atstart', x === 0);
 }
 
 // ---------- 動きの状態 ----------
