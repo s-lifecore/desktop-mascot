@@ -100,7 +100,7 @@ function saveCustom(c) {
 function loadCharacters() {
   const builtIn = JSON.parse(fs.readFileSync(path.join(CHAR_DIR, 'characters.json'), 'utf8'));
   const custom = {};
-  for (const [k, v] of Object.entries(loadCustom())) custom[k] = { ...v, group: '自分のキャラ', custom: true };
+  for (const [k, v] of Object.entries(loadCustom())) custom[k] = { ...v, kind: 'custom', group: '自分のキャラ', custom: true };
   // 自分のキャラをメニューの先頭に出す
   return { ...custom, ...builtIn };
 }
@@ -368,12 +368,39 @@ ipcMain.on('character-shown', (_e, name) => {
   shownCharacter = name;
 });
 
+// キャラの種類。characters.json の "kind" に書く。メニューにはこの順で並ぶ（キャラがいない種類は出さない）
+const CHARACTER_KINDS = [
+  { id: 'custom', label: '自分のキャラ', unit: '人' },
+  { id: 'girl', label: '女の子', unit: '人' },
+  { id: 'boy', label: '男の子', unit: '人' },
+  { id: 'animal', label: 'どうぶつ', unit: '匹' },
+  { id: 'other', label: 'そのほか', unit: '人' },
+];
+function kindMenus(kinds) {
+  const menus = [];
+  for (const [id, groups] of kinds) {
+    if (!groups.size) continue;
+    const info = CHARACTER_KINDS.find((k) => k.id === id) || { label: id, unit: '人' };
+    const total = [...groups.values()].reduce((n, items) => n + items.length, 0);
+    const submenu =
+      groups.size === 1
+        ? [...groups.values()][0]
+        : [...groups].map(([g, items]) => ({ label: `${g}（${items.length}${info.unit}）`, submenu: items }));
+    menus.push({ label: `${info.label}（${total}${info.unit}）`, submenu });
+  }
+  return menus;
+}
 function characterMenu() {
   const config = loadCharacters();
   const cur = currentCharacter();
   const fixed = settings.mode === 'fixed';
-  const groups = new Map();
+  // 一覧は「種類（女の子・男の子・どうぶつ…）→ グループ → キャラ」の順にたどる。
+  // 種類が1つのグループしか持たないとき（自分のキャラ・どうぶつ）は、グループの段をはさまない
+  const kinds = new Map(CHARACTER_KINDS.map((k) => [k.id, new Map()]));
   for (const [name, c] of Object.entries(config)) {
+    const kind = kinds.has(c.kind) ? c.kind : 'other';
+    if (!kinds.has(kind)) kinds.set(kind, new Map());
+    const groups = kinds.get(kind);
     const g = c.group || 'そのほか';
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push({
@@ -386,7 +413,7 @@ function characterMenu() {
   return [
     { label: `${fixed ? '固定中' : '今日の子'}：${(config[cur] && config[cur].label) || cur}`, enabled: false },
     { label: 'ランダムで選び直す', click: randomCharacter },
-    { label: '一覧から選ぶ', submenu: [...groups].map(([g, items]) => ({ label: `${g}（${items.length}人）`, submenu: items })) },
+    { label: '一覧から選ぶ', submenu: kindMenus(kinds) },
     { type: 'separator' },
     { label: 'この子に固定する', type: 'checkbox', checked: fixed, click: (item) => setFixed(item.checked) },
     { label: 'おまかせ（日替わり）に戻す', enabled: fixed || !!(settings.override && settings.override.date === today()), click: backToDaily },

@@ -25,7 +25,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |
 | `nowplaying.ps1` | Windows から今流れている曲名を取り出す。exe 版では asar の外に出している（`asarUnpack`） |
-| `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定 |
+| `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定。`label` は「グループ名＋番号」（例：`おしゃれな女の子4`）、`kind` は `girl` / `boy` / `animal`。種類の並びと表示名は `main.js` の `CHARACTER_KINDS` |
 | `characters/*.png`・`characters/more/*.png` | キャラ画像 |
 | `songs/` | 曲。リポジトリにはテスト用のハミングだけを入れる |
 | `assets/tray.ico` / `assets/tray.png` | タスクトレイのアイコン（Windows は .ico、それ以外は .png） |
