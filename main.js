@@ -658,6 +658,22 @@ ipcMain.on('move-by', (_e, dx, dy) => {
   win.setBounds({ x: Math.round(b.x + dx), y: Math.round(b.y + dy), width: w, height: h });
 });
 
+// ---- PC の起動時に自動で起動する ----
+// Windows の「スタートアップ」に登録する（exe として入れたときだけ。更新しても場所は変わらないので登録はそのまま使える）
+function autoStartEnabled() {
+  return app.isPackaged && app.getLoginItemSettings().openAtLogin;
+}
+function setAutoStart(on) {
+  if (!app.isPackaged) return;
+  app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
+  if (winAlive()) win.webContents.executeJavaScript(`flash(${JSON.stringify(on ? 'PC を付けたら出てくるね' : '自動で起動するのをやめたよ')})`).catch(() => {});
+}
+function autoStartItem() {
+  return app.isPackaged
+    ? { label: 'PC の起動時に自動で起動する', type: 'checkbox', checked: autoStartEnabled(), click: (item) => setAutoStart(item.checked) }
+    : { label: 'PC の起動時に自動で起動する（exe 版だけ）', enabled: false };
+}
+
 // ---- 右クリックメニュー ----
 // キャラの右クリックと、タスクトレイのアイコンで同じメニューを使う
 function menuTemplate() {
@@ -691,6 +707,7 @@ function menuTemplate() {
     { label: '自分のキャラ', submenu: customMenu() },
     { label: '大きさ', submenu: sizeMenu() },
     { label: 'songs フォルダを開く', click: openSongDir },
+    autoStartItem(),
     { type: 'separator' },
     { label: 'アップデート', submenu: updateMenu() },
     { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },

@@ -1,7 +1,7 @@
 {
   "name": "desktop-mascot",
   "productName": "DesktopMascot",
-  "version": "0.4.6",
+  "version": "0.4.7",
   "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
   "author": "Sudo Takumi",
   "main": "main.js",
@@ -70,7 +70,7 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "shortcutName": "デスクトップマスコット",
+      "shortcutName": "デスクトップマスコット (Desktop Mascot)",
       "artifactName": "DesktopMascot-Setup-${version}.${ext}",
       "runAfterFinish": true,
       "createDesktopShortcut": true,
