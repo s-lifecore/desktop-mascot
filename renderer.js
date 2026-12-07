@@ -59,13 +59,62 @@ async function prepareCharacter(name, bytes) {
   return { name, cfg, img, alpha, skin };
 }
 
+// ---------- 2D・3Dモデル ----------
+// 立ち絵の子は canvas#c に描く。モデルの子は、種類ごとに専用の canvas に描く（WebGL のため）
+const modelCanvases = { vrm: document.getElementById('vrm'), live2d: document.getElementById('l2d') };
+const views = {};
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('読み込めません: ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function getView(kind) {
+  if (views[kind]) return views[kind];
+  if (kind === 'vrm') {
+    if (!window.MascotVRM) await loadScript('./vendor/vrm-view.js');
+    views.vrm = window.MascotVRM.createVrmView(modelCanvases.vrm);
+  } else {
+    // Live2D は、取り込んでおいた Cubism Core を先に読み込む
+    if (!window.Live2DCubismCore) await loadScript('mascot://core/live2dcubismcore.min.js');
+    if (!window.MascotLive2D) await loadScript('./vendor/live2d-view.js');
+    views.live2d = window.MascotLive2D.createLive2dView(modelCanvases.live2d, dpr);
+  }
+  return views[kind];
+}
+function showModelCanvas(kind) {
+  for (const [k, c] of Object.entries(modelCanvases)) c.style.display = k === kind ? 'block' : 'none';
+  for (const [k, v] of Object.entries(views)) if (k !== kind) v.dispose();
+}
+
 let loadingName = null;
 async function setCharacter(name) {
-  if (!config[name]) return;
+  const cfg = config[name];
+  if (!cfg) return;
   loadingName = name;
-  const bytes = await window.desk.getCharacterImage(name);
-  if (!bytes || loadingName !== name) return; // 連続で切り替えたときは最後の1回だけ反映
-  cur = await prepareCharacter(name, bytes);
+  if (cfg.type === 'vrm' || cfg.type === 'live2d') {
+    try {
+      const view = await getView(cfg.type);
+      await view.load('mascot://custom/' + cfg.file.split('/').map(encodeURIComponent).join('/'));
+      if (loadingName !== name) return;
+      showModelCanvas(cfg.type);
+      cur = { name, cfg, model: true, view };
+    } catch (err) {
+      console.error('モデルを読み込めませんでした:', err);
+      flash(cfg.type === 'live2d' ? 'Live2Dモデルを読み込めませんでした' : 'VRMモデルを読み込めませんでした');
+      return;
+    }
+  } else {
+    const bytes = await window.desk.getCharacterImage(name);
+    if (!bytes || loadingName !== name) return; // 連続で切り替えたときは最後の1回だけ反映
+    const next = await prepareCharacter(name, bytes);
+    if (loadingName !== name) return;
+    showModelCanvas(null);
+    cur = next;
+  }
   window.desk.characterShown(name);
   hop(); // 切り替えたら軽く跳ねる
 }
@@ -519,6 +568,65 @@ function frame(now) {
   const sx = 1 - breath * 0.004 + land * 0.6 + squash * 0.01;
   const sy = 1 + breath * 0.008 - land - squash * 0.015;
 
+  // 待機中の表情（曲が流れているあいだはお休み）
+  if (singing || grooving) {
+    lastActive = now;
+    if (expr && expr.type !== 'smile') expr = null;
+  } else {
+    pickIdleExpr(now);
+  }
+  const ex = exprState(now);
+
+  // 目：まばたき＋にっこり目（歌っていて気持ちよさそうなとき・待機中の笑顔）
+  const enjoying = (singing || grooving) && level > 0.25 && Math.sin(t * 0.8) > (singing ? 0.35 : 0.5);
+  const hp = step(st.happy, enjoying || ex.happy > 0.5 ? 1 : 0, 0.12, 0.6);
+  const b = blinkAmount(now);
+  const happyOn = hp > 0.5;
+
+  // 口：声の大きさに合わせて開く（開くのは速く、閉じるのは少しゆっくり）
+  // 曲がないときは表情に合わせて、PCの曲（一緒に聴くモード）は歌声が出た瞬間に合わせて開く
+  const mouthTarget = singing ? level : grooving ? Math.min(0.85, a.voice * 1.1) : ex.mouth;
+  const m = step(st.mouth, mouthTarget, mouthTarget > st.mouth.x ? 0.45 : 0.25, 0.5);
+
+  const dt = Math.min(0.05, (now - (frame.last || now)) / 1000);
+  frame.last = now;
+  updateNotes(now, singing || grooving, dt);
+
+  // ---- 2D・3Dモデルの子 ----
+  if (cur.model) {
+    const view = cur.view;
+    view.update(
+      {
+        w: W,
+        h: H,
+        dpr,
+        zoom: zoom.x,
+        footPad: 14 * Math.min(1, BW / 300),
+        topPad: 30 * Math.min(1, BW / 300),
+        bounce,
+        sway,
+        lean,
+        breath,
+        pose: p,
+        nod: singing ? beat * 0.6 : kick * 0.5,
+        look: st.lookX ? st.lookX.x : 0,
+        eyeL: happyOn ? 0 : Math.max(b, ex.eyeL),
+        eyeR: happyOn ? 0 : Math.max(b, ex.eyeR),
+        happy: hp,
+        mouth: clamp(m, 0, 1),
+        round: ex.round && !singing,
+      },
+      dt
+    );
+    if (notes.length) {
+      const head = view.headPoint() || { x: W / 2, y: H * 0.2 };
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawNotes(head.x, Math.max(30, head.y), W * 0.6 * zoom.x);
+    }
+    return;
+  }
+
+  // ---- 立ち絵（画像）の子 ----
   // 画像をウィンドウの下端に立たせる
   const img = cur.img;
   // 上下左右の余白（ジャンプ・音符・曲名の分）もウィンドウの大きさに合わせる
@@ -545,37 +653,12 @@ function frame(now) {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0);
   matrix = ctx.getTransform();
-
   drawScale = scale * Math.min(sx, sy);
 
-  // 待機中の表情（曲が流れているあいだはお休み）
-  if (singing || grooving) {
-    lastActive = now;
-    if (expr && expr.type !== 'smile') expr = null;
-  } else {
-    pickIdleExpr(now);
-  }
-  const ex = exprState(now);
-
-  // 目：まばたき＋にっこり目（歌っていて気持ちよさそうなとき・待機中の笑顔）
-  const enjoying = (singing || grooving) && level > 0.25 && Math.sin(t * 0.8) > (singing ? 0.35 : 0.5);
-  const hp = step(st.happy, enjoying || ex.happy > 0.5 ? 1 : 0, 0.12, 0.6);
-  const b = blinkAmount(now);
-  const happyOn = hp > 0.5;
   drawEyes(happyOn ? 1 : [Math.max(b, ex.eyeL), Math.max(b, ex.eyeR)], happyOn);
-
-  // 口：声の大きさに合わせて開く（開くのは速く、閉じるのは少しゆっくり）
-  // 聴いているときは伴奏にも反応してしまうので、控えめに「口ずさむ」程度にする
-  // 曲がないときは、表情に合わせて開く
-  // PCの曲（一緒に聴くモード）は、歌声が出た瞬間に合わせて口ずさむ
-  const mouthTarget = singing ? level : grooving ? Math.min(0.85, a.voice * 1.1) : ex.mouth;
-  const m = step(st.mouth, mouthTarget, mouthTarget > st.mouth.x ? 0.45 : 0.25, 0.5);
   drawMouth(clamp(m, 0, 1), ex.round && !singing);
 
   // 音符：頭のあたりから浮かんで消える（目や口が動かない子でも、歌っているのが分かるように）
-  const dt = Math.min(0.05, (now - (frame.last || now)) / 1000);
-  frame.last = now;
-  updateNotes(now, singing || grooving, dt);
   if (notes.length) {
     const head = matrix.transformPoint(new DOMPoint(img.width / 2, img.height * 0.12));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -589,6 +672,7 @@ requestAnimationFrame(frame);
 let ignoring = true;
 function hitTest(clientX, clientY) {
   if (!cur) return false;
+  if (cur.model) return cur.view.hit(clientX, clientY, dpr);
   const pt = matrix.inverse().transformPoint(new DOMPoint(clientX * dpr, clientY * dpr));
   const x = Math.floor(pt.x);
   const y = Math.floor(pt.y);

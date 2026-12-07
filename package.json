@@ -1,7 +1,7 @@
 {
   "name": "desktop-mascot",
   "productName": "DesktopMascot",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
   "author": "Sudo Takumi",
   "main": "main.js",
@@ -14,14 +14,21 @@
     "start": "electron .",
     "player": "node player.js",
     "dist": "electron-builder --win",
-    "release": "electron-builder --win --publish always"
+    "release": "electron-builder --win --publish always",
+    "build:vendor": "esbuild src/vrm-view.js --bundle --format=iife --minify --legal-comments=eof --outfile=vendor/vrm-view.js && esbuild src/live2d-view.js --bundle --format=iife --minify --legal-comments=eof --outfile=vendor/live2d-view.js"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
+    "@pixi/unsafe-eval": "^6.5.10",
+    "@pixiv/three-vrm": "^3.6.1",
     "electron": "^45.6.1",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "pixi-live2d-display": "^0.4.0",
+    "pixi.js": "^6.5.10",
+    "three": "^0.187.0"
   },
   "build": {
     "appId": "com.slifecore.desktopmascot",
@@ -38,7 +45,8 @@
       "nowplaying.ps1",
       "package.json",
       "characters/**/*",
-      "songs/テスト用ハミング.wav"
+      "songs/テスト用ハミング.wav",
+      "vendor/**/*"
     ],
     "asarUnpack": [
       "nowplaying.ps1"

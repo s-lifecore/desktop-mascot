@@ -10,7 +10,10 @@ const {
   shell,
   session,
   desktopCapturer,
+  protocol,
+  net,
 } = require('electron');
+const { pathToFileURL } = require('url');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
@@ -34,6 +37,25 @@ const BUNDLED_SONGS = path.join(__dirname, 'songs');
 const NOWPLAYING_PS1 = path.join(__dirname, 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
 
 let win = null;
+
+// 自分で追加したモデル（mascot://custom/…）と Live2D の Cubism Core（mascot://core/…）を
+// 画面側から読めるようにする、アプリ専用の場所
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'mascot', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+]);
+const coreDir = () => path.join(app.getPath('userData'), 'live2d');
+const CORE_FILE = 'live2dcubismcore.min.js';
+function registerMascotProtocol() {
+  protocol.handle('mascot', (req) => {
+    const u = new URL(req.url);
+    const base = u.host === 'custom' ? customDir() : u.host === 'core' ? coreDir() : null;
+    if (!base) return new Response('not found', { status: 404 });
+    const full = path.normalize(path.join(base, decodeURIComponent(u.pathname)));
+    // 決めた場所の外のファイルは読ませない
+    if (!full.startsWith(path.normalize(base + path.sep))) return new Response('forbidden', { status: 403 });
+    return net.fetch(pathToFileURL(full).toString());
+  });
+}
 
 // ---- 設定（選んだキャラを次回も使う） ----
 const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
@@ -203,7 +225,8 @@ async function removeCustomCharacter(name) {
   });
   if (r.response !== 0) return;
   try {
-    fs.unlinkSync(path.join(customDir(), c.file));
+    if (c.type === 'live2d') fs.rmSync(path.join(customDir(), c.file.split('/')[0]), { recursive: true, force: true });
+    else fs.unlinkSync(path.join(customDir(), c.file));
   } catch {}
   delete all[name];
   saveCustom(all);
@@ -223,13 +246,112 @@ ipcMain.on('setup-save', (_e, { key, png, cfg }) => {
   shownCharacter = null;
   chooseCharacter(name);
 });
+// ---- 3Dモデル（VRM）を追加 ----
+async function addVrmModel() {
+  const r = await dialog.showOpenDialog({
+    title: 'VRM ファイルを選んでください',
+    properties: ['openFile'],
+    filters: [{ name: 'VRM', extensions: ['vrm'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+  const src = r.filePaths[0];
+  const name = `vrm_${Date.now()}`;
+  const file = `${name}.vrm`;
+  fs.mkdirSync(customDir(), { recursive: true });
+  fs.copyFileSync(src, path.join(customDir(), file));
+  const all = loadCustom();
+  all[name] = { label: path.basename(src, path.extname(src)), type: 'vrm', file };
+  saveCustom(all);
+  shownCharacter = null;
+  chooseCharacter(name);
+}
+
+// ---- 2Dモデル（Live2D）を追加 ----
+// Live2D を動かすには、Live2D 社の「Cubism Core」が必要。公開アプリには同梱できないので、
+// 使う人に公式サイトから入手してもらい、初回だけ取り込む。
+const CUBISM_URL = 'https://www.live2d.com/sdk/download/web/';
+async function ensureCubismCore() {
+  if (fs.existsSync(path.join(coreDir(), CORE_FILE))) return true;
+  for (;;) {
+    const r = await dialog.showMessageBox({
+      type: 'info',
+      buttons: ['ファイルを選ぶ', '公式サイトを開く', 'やめる'],
+      defaultId: 0,
+      cancelId: 2,
+      message: 'Live2D を動かす準備（最初の1回だけ）',
+      detail:
+        'Live2D のモデルを動かすには、Live2D 社の「Cubism Core」というファイルが必要です。\n\n' +
+        '1. 「公式サイトを開く」から「Cubism SDK for Web」をダウンロードして展開します（利用規約を確認してください）\n' +
+        '2. 展開したフォルダの中の「Core」フォルダにある「live2dcubismcore.min.js」を、「ファイルを選ぶ」で選んでください',
+    });
+    if (r.response === 1) {
+      shell.openExternal(CUBISM_URL);
+      continue;
+    }
+    if (r.response !== 0) return false;
+    const f = await dialog.showOpenDialog({
+      title: 'live2dcubismcore.min.js を選んでください',
+      properties: ['openFile'],
+      filters: [{ name: 'Cubism Core', extensions: ['js'] }],
+    });
+    if (f.canceled || !f.filePaths[0]) continue;
+    const text = fs.readFileSync(f.filePaths[0], 'utf8');
+    if (!/Live2DCubismCore/.test(text)) {
+      await dialog.showMessageBox({ type: 'warning', message: 'このファイルは Cubism Core ではないようです', detail: '「Core」フォルダの live2dcubismcore.min.js を選んでください。' });
+      continue;
+    }
+    fs.mkdirSync(coreDir(), { recursive: true });
+    fs.copyFileSync(f.filePaths[0], path.join(coreDir(), CORE_FILE));
+    return true;
+  }
+}
+
+function copyDir(src, dst) {
+  fs.mkdirSync(dst, { recursive: true });
+  for (const e of fs.readdirSync(src, { withFileTypes: true })) {
+    const s = path.join(src, e.name), d = path.join(dst, e.name);
+    if (e.isDirectory()) copyDir(s, d);
+    else fs.copyFileSync(s, d);
+  }
+}
+
+async function addLive2dModel() {
+  if (!(await ensureCubismCore())) return;
+  const r = await dialog.showOpenDialog({
+    title: 'モデルの「〇〇.model3.json」を選んでください',
+    properties: ['openFile'],
+    filters: [{ name: 'Live2D モデル', extensions: ['json'] }],
+  });
+  if (r.canceled || !r.filePaths[0]) return;
+  const json = r.filePaths[0];
+  if (!/\.model3\.json$/i.test(json)) {
+    await dialog.showMessageBox({
+      type: 'warning',
+      message: '「.model3.json」で終わるファイルを選んでください',
+      detail: 'Cubism 3 以降の形式のモデルに対応しています（古い Cubism 2 の「.model.json」には対応していません）。',
+    });
+    return;
+  }
+  const srcDir = path.dirname(json);
+  const name = `l2d_${Date.now()}`;
+  // モデルのフォルダごと（テクスチャ・モーションなど）コピーする
+  copyDir(srcDir, path.join(customDir(), name));
+  const all = loadCustom();
+  all[name] = { label: path.basename(json).replace(/\.model3\.json$/i, ''), type: 'live2d', file: `${name}/${path.basename(json)}` };
+  saveCustom(all);
+  shownCharacter = null;
+  chooseCharacter(name);
+}
+
 function customMenu() {
   const cur = currentCharacter();
   const isCustom = !!loadCustom()[cur];
   return [
     { label: '画像から追加…', click: addCustomCharacter },
+    { label: '3Dモデル（VRM）を追加…', click: addVrmModel },
+    { label: '2Dモデル（Live2D）を追加…', click: addLive2dModel },
     { type: 'separator' },
-    { label: 'いまの子の目と口を直す…', enabled: isCustom, click: () => editCustomCharacter(cur) },
+    { label: 'いまの子の目と口を直す…', enabled: isCustom && !loadCustom()[cur].type, click: () => editCustomCharacter(cur) },
     { label: 'いまの子を外す…', enabled: isCustom, click: () => removeCustomCharacter(cur) },
     { label: '（直す・外すは、自分で追加した子のときだけ使えます）', enabled: false },
   ];
@@ -251,7 +373,7 @@ function characterMenu() {
     const g = c.group || 'そのほか';
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push({
-      label: (c.label || name) + (c.eyes ? '' : '（揺れのみ）'),
+      label: (c.label || name) + (c.type === 'vrm' ? '（3D）' : c.type === 'live2d' ? '（Live2D）' : c.eyes ? '' : '（揺れのみ）'),
       type: 'radio',
       checked: cur === name,
       click: () => chooseCharacter(name),
@@ -634,6 +756,7 @@ app.whenReady().then(() => {
       }
     }
   }
+  registerMascotProtocol();
   setupAutoUpdate();
 
   // 画面側から「PCの音をちょうだい」と頼まれたら、画面選択なしでPC全体の音（loopback）を渡す。

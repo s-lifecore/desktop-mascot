@@ -2,7 +2,8 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:" />
+  <!-- mascot: は、自分で追加したモデルや Cubism Core を読むためのアプリ専用の場所 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' mascot:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: mascot:; media-src 'self' blob:; connect-src 'self' blob: data: mascot:" />
   <title>Desktop Mascot</title>
   <style>
     html, body {
@@ -14,6 +15,16 @@
       font-family: "Yu Gothic UI", "Meiryo", sans-serif;
     }
     canvas { display: block; }
+    /* モデル用の canvas は下、立ち絵・音符用の canvas#c は上に重ねる */
+    #vrm, #l2d {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+    }
+    #c { position: absolute; left: 0; top: 0; }
     #now {
       position: absolute;
       left: 50%;
@@ -31,12 +42,15 @@
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.3s;
+      z-index: 2;
     }
     #now.show { opacity: 1; }
   </style>
 </head>
 <body>
   <div id="now"></div>
+  <canvas id="vrm"></canvas>
+  <canvas id="l2d"></canvas>
   <canvas id="c"></canvas>
   <script src="./renderer.js"></script>
 </body>
