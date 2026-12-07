@@ -1,7 +1,7 @@
 {
   "name": "desktop-mascot",
   "productName": "DesktopMascot",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
   "author": "Sudo Takumi",
   "main": "main.js",
@@ -80,7 +80,7 @@
         "provider": "github",
         "owner": "s-lifecore",
         "repo": "desktop-mascot",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ]
   },

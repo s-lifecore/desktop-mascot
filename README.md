@@ -43,13 +43,13 @@
 
 ### 新しい版を出すとき
 
-1. `package.json` の `version` を上げる（例：`0.3.0` → `0.3.1`）
+1. `package.json` の `version` を上げる（例：`0.4.1` → `0.4.2`）
 2. commit して push し、同じ番号のタグを push する
    ```powershell
-   git commit -am "0.3.1"
+   git commit -am "0.4.2"
    git push
-   git tag v0.3.1
-   git push origin v0.3.1
+   git tag v0.4.2
+   git push origin v0.4.2
    ```
 3. 数分後にリリースができると、インストール済みのアプリが起動中に見つけて裏でダウンロードし、「新しい版の準備ができたよ」と表示します。次に終了したときに入れ替わります（右クリック →「アップデート」から今すぐ更新もできます）
 
@@ -235,6 +235,7 @@ curl.exe -X POST "http://127.0.0.1:47800/listen?on=1"
 | `nowplaying.ps1` | Windows から今流れている曲名を取り出す |
 | `characters/` | キャラの画像と設定 |
 | `songs/` | 曲 |
+| `AGENTS.md` / `CLAUDE.md` | AI エージェント（Claude Code・Codex など）向けの説明 |
 
 ## うまく動かないとき
 

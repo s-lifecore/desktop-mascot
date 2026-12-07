@@ -1,4 +1,4 @@
-# v から始まるタグ（例: v0.3.0）を push すると、Windows 用の exe を作って GitHub のリリースに置く。
+# v から始まるタグ（例: v0.4.2）を push すると、Windows 用の exe を作って GitHub のリリースに置く。
 # インストール済みのアプリは、このリリースを見て自動でアップデートする。
 name: release
 
@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,7 +25,19 @@ jobs:
 
       - run: npm ci
 
-      - name: exe を作ってリリースに置く
+      # 先に「下書き」のリリースを1つだけ作っておく。
+      # （ないまま electron-builder に任せると、ファイルごとに別々のリリースができてしまうことがある）
+      - name: 下書きのリリースを作る
+        shell: bash
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --draft --title "${GITHUB_REF_NAME#v}" --notes ""
+          fi
+
+      - name: exe を作って、下書きのリリースに置く
         run: npx electron-builder --win --publish always
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # 全部そろってから公開する（公開された時点で、アプリの自動アップデートが見つける）
+      - name: リリースを公開する
+        shell: bash
+        run: gh release edit "$GITHUB_REF_NAME" --draft=false --latest
