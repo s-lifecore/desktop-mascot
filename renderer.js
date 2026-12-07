@@ -162,6 +162,60 @@ function drawNotes(headX, headY, width) {
   ctx.restore();
 }
 
+// ---------- アップデートのお知らせ（右上の「！」） ----------
+// 新しい版の準備ができたら、キャラの右上に「！」を出して、ときどき驚く。「！」をクリックすると更新するか聞く
+const badge = { version: null, since: 0, hit: null };
+let nextUpdateSurprise = 0;
+window.desk.onUpdateReady((version) => {
+  const first = !badge.version;
+  badge.version = version;
+  if (!first) return;
+  const now = performance.now();
+  badge.since = now;
+  nextUpdateSurprise = now + 40000 + Math.random() * 40000;
+  if (!sources.length) {
+    hop();
+    startExpr('surprise', 1600);
+  }
+});
+function drawBadge(x, y, r, now) {
+  // 出てくるときはポンと弾んで、そのあとはゆっくりふわふわ
+  const e = Math.min(1, (now - badge.since) / 450);
+  const pop = e < 1 ? 1 + 0.7 * Math.sin(e * Math.PI) * (1 - e) - (1 - e) * (1 - e) : 1;
+  const pulse = 1 + 0.07 * Math.sin(now / 260);
+  const bob = Math.sin(now / 520) * r * 0.18;
+  x = clamp(x, r + 3, W - r - 3);
+  y = Math.max(r + 3, y) + bob;
+  const rr = r * Math.max(0, pop) * pulse;
+  badge.hit = { x, y, r: r + 4 };
+  if (rr <= 0.5) return;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = rr * 0.5;
+  ctx.shadowOffsetY = rr * 0.12;
+  ctx.fillStyle = '#ff4d5e';
+  ctx.beginPath();
+  ctx.arc(x, y, rr, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = Math.max(1.5, rr * 0.16);
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  // 「！」は文字ではなく図形で描く（フォントによって形や位置がずれないように）
+  ctx.fillStyle = '#fff';
+  const bw = rr * 0.26;
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2, y - rr * 0.58, bw, rr * 0.72, bw / 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x, y + rr * 0.42, bw * 0.62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+function badgeRadius(kSize) {
+  return Math.max(8, 12 * kSize);
+}
+
 // ---------- 音（再生と口パク） ----------
 const actx = new AudioContext();
 let sources = [];
@@ -375,6 +429,13 @@ function startExpr(type, ms) {
 function pickIdleExpr(now) {
   if (expr && now < expr.end) return;
   expr = null;
+  // 新しい版があるあいだは、ときどき驚いて知らせる
+  if (badge.version && now > nextUpdateSurprise) {
+    hop();
+    startExpr('surprise', 1300);
+    nextUpdateSurprise = now + 45000 + Math.random() * 45000;
+    return;
+  }
   if (now < nextExpr) return;
   const idleLong = now - lastActive > 60000;
   const r = Math.random();
@@ -623,6 +684,12 @@ function frame(now) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawNotes(head.x, Math.max(30, head.y), W * 0.6 * zoom.x);
     }
+    if (badge.version) {
+      const head = view.headPoint() || { x: W / 2, y: H * 0.2 };
+      const r = badgeRadius(kSize);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawBadge(head.x + W * 0.22 * zoom.x, head.y - r * 1.2, r, now);
+    }
     return;
   }
 
@@ -664,14 +731,25 @@ function frame(now) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawNotes(head.x / dpr, Math.max(30, head.y / dpr), img.width * scale);
   }
+  // アップデートの「！」：キャラの右上
+  if (badge.version) {
+    const corner = matrix.transformPoint(new DOMPoint(img.width * 0.9, img.height * 0.06));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawBadge(corner.x / dpr, corner.y / dpr, badgeRadius(kSize), now);
+  }
 }
 requestAnimationFrame(frame);
 
 // ---------- マウス操作 ----------
 // キャラの上だけクリックを受け付け、透明な部分は下のウィンドウに通す
 let ignoring = true;
+function onBadge(clientX, clientY) {
+  const b = badge.version && badge.hit;
+  return !!b && Math.hypot(clientX - b.x, clientY - b.y) <= b.r;
+}
 function hitTest(clientX, clientY) {
   if (!cur) return false;
+  if (onBadge(clientX, clientY)) return true;
   if (cur.model) return cur.view.hit(clientX, clientY, dpr);
   const pt = matrix.inverse().transformPoint(new DOMPoint(clientX * dpr, clientY * dpr));
   const x = Math.floor(pt.x);
@@ -706,13 +784,17 @@ window.addEventListener('mouseleave', () => {
 });
 window.addEventListener('mousedown', (e) => {
   if (e.button !== 0 || !hitTest(e.clientX, e.clientY)) return;
-  drag = { x: e.screenX, y: e.screenY, sx: e.screenX, sy: e.screenY, moved: false };
+  drag = { x: e.screenX, y: e.screenY, sx: e.screenX, sy: e.screenY, moved: false, badge: onBadge(e.clientX, e.clientY) };
 });
 window.addEventListener('mouseup', (e) => {
   if (e.button !== 0 || !drag) return;
   const clicked = !drag.moved;
+  const onB = drag.badge;
   drag = null;
-  if (clicked) {
+  if (clicked && onB) {
+    // 「！」をクリック：更新するか聞く
+    window.desk.updateClick();
+  } else if (clicked) {
     // クリックするとぴょんと跳ねて、にっこり笑う
     hop();
     lastActive = performance.now();

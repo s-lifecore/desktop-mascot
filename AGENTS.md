@@ -39,6 +39,8 @@ npm run build:vendor   # src/ を変えたら必ず実行して vendor/ を作�
 npm run dist           # 手元で exe を作る（dist/ にできる。Windows で実行）
 ```
 
+アップデートの「！」表示は、開発中でも `MASCOT_FAKE_UPDATE=0.9.9 npm start`（PowerShell なら `$env:MASCOT_FAKE_UPDATE="0.9.9"; npm start`）で試せます。
+
 テストの仕組みはまだありません。変更したら `npm start` で起動し、実際の動きを確認してください。Linux で確認する場合は xvfb を使い、WebGL を動かすために `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist` を付けます。
 
 ## 設計上の約束（壊しやすいところ）

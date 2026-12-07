@@ -579,6 +579,8 @@ function setListen(on) {
 }
 
 ipcMain.on('renderer-ready', () => {
+  // 画面を読み直したときも「！」を出し直す
+  if (updateReady) win.webContents.send('update-ready', updateReady);
   // 最初から「一緒に聴くモード」をオンにする（メニューでオフにしたら、次からはオフのまま）
   if (settings.listen !== false) setListen(true);
 });
@@ -749,7 +751,11 @@ if (!gotLock) {
 // GitHub のリリースに新しい版が出ていたら、裏でダウンロードして、次に終了したときに入れ替える
 let updater = null;
 function setupAutoUpdate() {
-  if (!app.isPackaged) return;
+  if (!app.isPackaged) {
+    // 開発中の確認用：MASCOT_FAKE_UPDATE=0.9.9 npm start で「！」の表示を試せる
+    if (process.env.MASCOT_FAKE_UPDATE) setTimeout(() => setUpdateReady(process.env.MASCOT_FAKE_UPDATE), 3000);
+    return;
+  }
   try {
     updater = require('electron-updater').autoUpdater;
   } catch (e) {
@@ -763,7 +769,7 @@ function setupAutoUpdate() {
   };
   updater.on('update-available', (info) => say(`新しい版 ${info.version} をダウンロード中…`));
   updater.on('update-downloaded', (info) => {
-    updateReady = info.version;
+    setUpdateReady(info.version);
     say(`新しい版 ${info.version} の準備ができたよ`);
   });
   updater.on('error', (e) => console.error('アップデートの確認に失敗:', e && e.message));
@@ -772,6 +778,28 @@ function setupAutoUpdate() {
   setInterval(check, 6 * 60 * 60 * 1000); // 6時間ごと
 }
 let updateReady = null;
+// 新しい版の準備ができたら、画面側に「！」を出してもらう
+function setUpdateReady(version) {
+  updateReady = version;
+  if (win) win.webContents.send('update-ready', version);
+}
+// 「！」をクリックされたら、今すぐ更新するか聞く
+ipcMain.on('update-click', async () => {
+  if (!updateReady || !win) return;
+  const r = await dialog.showMessageBox(win, {
+    type: 'info',
+    title: 'アップデート',
+    message: `新しい版 ${updateReady} があるよ`,
+    detail: '今すぐ更新して再起動しますか？「あとで」を選ぶと、次にアプリを終了したときに更新します。',
+    buttons: ['今すぐ更新', 'あとで'],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (r.response !== 0) return;
+  if (updater) updater.quitAndInstall();
+  else win.webContents.executeJavaScript('flash("（開発中なので更新はしません）")').catch(() => {});
+});
 function updateMenu() {
   const items = [{ label: `バージョン ${app.getVersion()}`, enabled: false }];
   if (!app.isPackaged) return items;
