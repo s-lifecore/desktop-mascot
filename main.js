@@ -130,7 +130,7 @@ function currentCharacter() {
 let shownCharacter = null;
 function applyCharacter() {
   const name = currentCharacter();
-  if (name !== shownCharacter && win) {
+  if (name !== shownCharacter && winAlive()) {
     shownCharacter = name;
     win.webContents.send('set-character', name);
   }
@@ -513,7 +513,7 @@ function saveScale(k) {
 // メニューから変えたとき：保存して、画面側になめらかに変えてもらう
 function setScale(k) {
   saveScale(k);
-  if (win) win.webContents.send('set-zoom', zoomInfo());
+  if (winAlive()) win.webContents.send('set-zoom', zoomInfo());
 }
 // ホイールで変えたとき：画面側はもう変わっているので、保存だけ
 ipcMain.on('zoom-changed', (_e, zoom) => saveScale(zoom * maxScale()));
@@ -557,6 +557,10 @@ function createWindow() {
   // 最初はクリックを下のウィンドウに通す。キャラの上にマウスが来たら受け付ける
   win.setIgnoreMouseEvents(true, { forward: true });
   // 何かの拍子にウィンドウの大きさが変わったら、決めた大きさに戻す（キャラの大きさが変わらないように）
+  // 閉じたら win を空にする（閉じたあとのウィンドウを触ってエラーにならないように）
+  win.on('closed', () => {
+    win = null;
+  });
   win.on('resize', () => {
     const b = win.getBounds();
     const { w, h } = winSize();
@@ -572,7 +576,7 @@ function createWindow() {
 function setListen(on) {
   settings.listen = !!on;
   saveSettings(settings);
-  if (!win) return;
+  if (!winAlive()) return;
   win.webContents.executeJavaScript(on ? 'startListen()' : 'stopListen()', true).catch(() => {});
   if (on) startNowPlaying();
   else stopNowPlaying();
@@ -580,7 +584,7 @@ function setListen(on) {
 
 ipcMain.on('renderer-ready', () => {
   // 画面を読み直したときも「！」を出し直す
-  if (updateReady) win.webContents.send('update-ready', updateReady);
+  if (updateReady && winAlive()) win.webContents.send('update-ready', updateReady);
   // 最初から「一緒に聴くモード」をオンにする（メニューでオフにしたら、次からはオフのまま）
   if (settings.listen !== false) setListen(true);
 });
@@ -615,7 +619,7 @@ function startNowPlaying() {
       if (!line) continue;
       try {
         const info = JSON.parse(line);
-        if (win) win.webContents.send('now-playing', info);
+        if (winAlive()) win.webContents.send('now-playing', info);
       } catch {}
     }
   });
@@ -623,23 +627,31 @@ function startNowPlaying() {
     nowPlayingProc = null;
   });
 }
+// ウィンドウがまだ使えるか（終了・更新の途中では、win が残っていても中身は壊れていることがある）
+function winAlive() {
+  return !!win && !win.isDestroyed() && !win.webContents.isDestroyed();
+}
 function stopNowPlaying() {
   if (nowPlayingProc) {
-    nowPlayingProc.kill();
+    const p = nowPlayingProc;
     nowPlayingProc = null;
+    p.removeAllListeners('exit');
+    try {
+      p.kill();
+    } catch {}
   }
-  if (win) win.webContents.send('now-playing', null);
+  if (winAlive()) win.webContents.send('now-playing', null);
 }
 
 ipcMain.on('set-ignore', (_e, ignore) => {
-  if (win) win.setIgnoreMouseEvents(ignore, { forward: true });
+  if (winAlive()) win.setIgnoreMouseEvents(ignore, { forward: true });
 });
 
 // ドラッグで移動するときは、位置だけを変えて大きさは必ずそのままにする。
 // （Windows で画面の拡大率が100%以外だと、setPosition だけでウィンドウが少しずつ大きくなることがあるため、
 //   毎回「この大きさで」と指定して動かす）
 ipcMain.on('move-by', (_e, dx, dy) => {
-  if (!win) return;
+  if (!winAlive()) return;
   const b = win.getBounds();
   const { w, h } = winSize();
   win.setBounds({ x: Math.round(b.x + dx), y: Math.round(b.y + dy), width: w, height: h });
@@ -743,7 +755,7 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (win) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
+    if (winAlive()) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
   });
 }
 
@@ -765,7 +777,7 @@ function setupAutoUpdate() {
   updater.autoDownload = true;
   updater.autoInstallOnAppQuit = true;
   const say = (text) => {
-    if (win) win.webContents.executeJavaScript(`flash(${JSON.stringify(text)})`).catch(() => {});
+    if (winAlive()) win.webContents.executeJavaScript(`flash(${JSON.stringify(text)})`).catch(() => {});
   };
   updater.on('update-available', (info) => say(`新しい版 ${info.version} をダウンロード中…`));
   updater.on('update-downloaded', (info) => {
@@ -781,11 +793,11 @@ let updateReady = null;
 // 新しい版の準備ができたら、画面側に「！」を出してもらう
 function setUpdateReady(version) {
   updateReady = version;
-  if (win) win.webContents.send('update-ready', version);
+  if (winAlive()) win.webContents.send('update-ready', version);
 }
 // 「！」をクリックされたら、今すぐ更新するか聞く
 ipcMain.on('update-click', async () => {
-  if (!updateReady || !win) return;
+  if (!updateReady || !winAlive()) return;
   const r = await dialog.showMessageBox(win, {
     type: 'info',
     title: 'アップデート',
@@ -867,4 +879,6 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+// 終了・更新のときは、ウィンドウが閉じる前に曲名の取得を止める
+app.on('before-quit', stopNowPlaying);
 app.on('will-quit', stopNowPlaying);
