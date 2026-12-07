@@ -1,0 +1,29 @@
+# v から始まるタグ（例: v0.3.0）を push すると、Windows 用の exe を作って GitHub のリリースに置く。
+# インストール済みのアプリは、このリリースを見て自動でアップデートする。
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: exe を作ってリリースに置く
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

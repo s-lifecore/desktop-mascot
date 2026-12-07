@@ -1,0 +1,5 @@
+node_modules/
+dist/
+# 自分で入れた曲は GitHub に上げない（テスト用の曲だけ残す）
+songs/*
+!songs/テスト用ハミング.wav

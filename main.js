@@ -1,0 +1,564 @@
+// デスクトップマスコット：メインプロセス
+// 透明・枠なし・最前面のウィンドウを作り、メニューや外部からの再生指示を受け付ける
+const {
+  app,
+  BrowserWindow,
+  screen,
+  ipcMain,
+  Menu,
+  dialog,
+  shell,
+  session,
+  desktopCapturer,
+} = require('electron');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const { spawn } = require('child_process');
+
+// 外部から再生指示を送ったときに、クリックなしですぐ音を鳴らせるようにする
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
+const WIN_W = 300;
+const WIN_H = 500;
+const CONTROL_PORT = 47800; // プレイヤー（player.js）などから操作するためのポート
+const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
+const CHAR_DIR = path.join(__dirname, 'characters');
+// 曲を置くフォルダ：開発中はこのフォルダの songs、exe として入れたときは「ドキュメント\DesktopMascot\songs」
+// （インストール先はアプリが書き換えられない場所なので、曲は自分で書き込める場所に置く）
+const SONG_DIR = app.isPackaged
+  ? path.join(app.getPath('documents'), 'DesktopMascot', 'songs')
+  : path.join(__dirname, 'songs');
+const BUNDLED_SONGS = path.join(__dirname, 'songs');
+// PowerShell は exe の中（app.asar）のファイルを読めないので、外に出しておいた方を使う
+const NOWPLAYING_PS1 = path.join(__dirname, 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
+
+let win = null;
+
+// ---- 設定（選んだキャラを次回も使う） ----
+const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
+function loadSettings() {
+  try {
+    return JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+function saveSettings(s) {
+  try {
+    fs.writeFileSync(settingsPath(), JSON.stringify(s, null, 2));
+  } catch (e) {
+    console.error('設定を保存できません:', e.message);
+  }
+}
+let settings = {};
+
+// ---- キャラクター ----
+// 選び方：ふだんは日替わりで自動。メニューで選び直すとその日だけその子になり、
+// 「この子に固定する」をオンにすると、日付が変わってもその子のまま。
+function loadCharacters() {
+  return JSON.parse(fs.readFileSync(path.join(CHAR_DIR, 'characters.json'), 'utf8'));
+}
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// 日付から決まる「今日の子」（同じ日なら何度起動しても同じ子）
+function dailyPick(names, date) {
+  let h = 2166136261;
+  for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return names[(h >>> 0) % names.length];
+}
+
+function currentCharacter() {
+  const names = Object.keys(loadCharacters());
+  if (settings.mode === 'fixed' && names.includes(settings.fixed)) return settings.fixed;
+  const o = settings.override;
+  if (o && o.date === today() && names.includes(o.name)) return o.name;
+  return dailyPick(names, today());
+}
+
+let shownCharacter = null;
+function applyCharacter() {
+  const name = currentCharacter();
+  if (name !== shownCharacter && win) {
+    shownCharacter = name;
+    win.webContents.send('set-character', name);
+  }
+}
+
+// メニューやプレイヤーから選んだとき
+function chooseCharacter(name) {
+  if (settings.mode === 'fixed') settings.fixed = name;
+  else settings.override = { date: today(), name };
+  saveSettings(settings);
+  applyCharacter();
+}
+
+function setFixed(on) {
+  if (on) {
+    settings.mode = 'fixed';
+    settings.fixed = currentCharacter();
+  } else {
+    settings.mode = 'daily';
+    settings.override = { date: today(), name: settings.fixed || currentCharacter() };
+  }
+  saveSettings(settings);
+  applyCharacter();
+}
+
+function backToDaily() {
+  settings.mode = 'daily';
+  settings.override = null;
+  saveSettings(settings);
+  applyCharacter();
+}
+
+function randomCharacter() {
+  const names = Object.keys(loadCharacters()).filter((n) => n !== currentCharacter());
+  chooseCharacter(names[Math.floor(Math.random() * names.length)]);
+}
+
+ipcMain.handle('get-characters', () => {
+  return { config: loadCharacters(), current: currentCharacter(), ...zoomInfo(), base: winSize() };
+});
+// 画像は使うときに1枚ずつ渡す（人数が多いので、起動時に全部は読まない）
+ipcMain.handle('get-character-image', (_e, name) => {
+  const c = loadCharacters()[name];
+  return c ? fs.readFileSync(path.join(CHAR_DIR, c.file)) : null;
+});
+ipcMain.on('character-shown', (_e, name) => {
+  shownCharacter = name;
+});
+
+function characterMenu() {
+  const config = loadCharacters();
+  const cur = currentCharacter();
+  const fixed = settings.mode === 'fixed';
+  const groups = new Map();
+  for (const [name, c] of Object.entries(config)) {
+    const g = c.group || 'そのほか';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push({
+      label: (c.label || name) + (c.eyes ? '' : '（揺れのみ）'),
+      type: 'radio',
+      checked: cur === name,
+      click: () => chooseCharacter(name),
+    });
+  }
+  return [
+    { label: `${fixed ? '固定中' : '今日の子'}：${(config[cur] && config[cur].label) || cur}`, enabled: false },
+    { label: 'ランダムで選び直す', click: randomCharacter },
+    { label: '一覧から選ぶ', submenu: [...groups].map(([g, items]) => ({ label: `${g}（${items.length}人）`, submenu: items })) },
+    { type: 'separator' },
+    { label: 'この子に固定する', type: 'checkbox', checked: fixed, click: (item) => setFixed(item.checked) },
+    { label: 'おまかせ（日替わり）に戻す', enabled: fixed || !!(settings.override && settings.override.date === today()), click: backToDaily },
+  ];
+}
+
+// ---- 曲 ----
+// songs フォルダの「曲名.mp3」が再生用。
+// 「曲名.vocal.wav」のように歌だけの音源を置くと、口パクはそちらに合わせる（再生はされない）。
+function isVocal(f) {
+  return /\.vocal\.[^.]+$/i.test(f);
+}
+function listSongs() {
+  if (!fs.existsSync(SONG_DIR)) return [];
+  return fs
+    .readdirSync(SONG_DIR)
+    .filter((f) => AUDIO_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !isVocal(f))
+    .sort((a, b) => a.localeCompare(b, 'ja'));
+}
+function findVocal(songPath) {
+  const dir = path.dirname(songPath);
+  const base = path.basename(songPath, path.extname(songPath));
+  for (const ext of AUDIO_EXT) {
+    const p = path.join(dir, `${base}.vocal.${ext}`);
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+function playFile(songPath) {
+  try {
+    const vocalPath = findVocal(songPath);
+    win.webContents.send('play', {
+      name: path.basename(songPath, path.extname(songPath)),
+      data: fs.readFileSync(songPath),
+      vocal: vocalPath ? fs.readFileSync(vocalPath) : null,
+    });
+    return true;
+  } catch (e) {
+    console.error('読み込み失敗:', songPath, e.message);
+    return false;
+  }
+}
+
+// ---- ウィンドウ ----
+// 大きさは自由に変えられる：キャラの上でマウスホイール、または右クリック →「大きさ」
+// いちばん大きいのは、この機能を入れたときに使っていた大きさ（それより大きくはしない）
+const OLD_SIZES = { tiny: 0.22, small: 0.3, normal: 0.45, large: 0.6, huge: 1.0 };
+const MIN_SCALE = 0.15; // これより小さいと顔が見分けられない
+function maxScale() {
+  return settings.maxScale || 0.3;
+}
+function currentScale() {
+  return clamp(settings.scale || maxScale(), MIN_SCALE, maxScale());
+}
+function clamp(v, a, b) {
+  return Math.max(a, Math.min(b, v));
+}
+// ウィンドウはいつも「いちばん大きい」サイズのまま。中の絵だけを縮めて描く。
+// （ウィンドウの大きさを毎回変えるとカクつくので、絵の倍率をなめらかに変える）
+function winSize() {
+  const k = maxScale();
+  return { w: Math.round(WIN_W * k), h: Math.round(WIN_H * k) };
+}
+function zoomInfo() {
+  return { zoom: currentScale() / maxScale(), minZoom: MIN_SCALE / maxScale() };
+}
+let saveTimer = null;
+function saveScale(k) {
+  settings.scale = Math.round(clamp(k, MIN_SCALE, maxScale()) * 1000) / 1000;
+  // ホイールで回し続けたときに毎回書き込まないよう、少し待ってから保存する
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveSettings(settings), 500);
+}
+// メニューから変えたとき：保存して、画面側になめらかに変えてもらう
+function setScale(k) {
+  saveScale(k);
+  if (win) win.webContents.send('set-zoom', zoomInfo());
+}
+// ホイールで変えたとき：画面側はもう変わっているので、保存だけ
+ipcMain.on('zoom-changed', (_e, zoom) => saveScale(zoom * maxScale()));
+function sizeMenu() {
+  const pct = Math.round((currentScale() / maxScale()) * 100);
+  return [
+    { label: `いまの大きさ：${pct}%`, enabled: false },
+    { label: '大きくする', enabled: pct < 100, click: () => setScale(currentScale() * 1.15) },
+    { label: '小さくする', enabled: currentScale() > MIN_SCALE + 0.001, click: () => setScale(currentScale() / 1.15) },
+    { type: 'separator' },
+    { label: 'いちばん大きく（100%）', click: () => setScale(maxScale()) },
+    { label: 'いちばん小さく', click: () => setScale(MIN_SCALE) },
+    { type: 'separator' },
+    { label: 'キャラの上でマウスホイールを回しても変えられます', enabled: false },
+  ];
+}
+
+function createWindow() {
+  const { workArea } = screen.getPrimaryDisplay();
+  const { w, h } = winSize();
+  win = new BrowserWindow({
+    width: w,
+    height: h,
+    // 画面の右下（タスクバーのすぐ上）に立たせる
+    x: workArea.x + workArea.width - w - 24,
+    y: workArea.y + workArea.height - h,
+    transparent: true,
+    frame: false,
+    hasShadow: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    backgroundColor: '#00000000',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+    },
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  // 最初はクリックを下のウィンドウに通す。キャラの上にマウスが来たら受け付ける
+  win.setIgnoreMouseEvents(true, { forward: true });
+  // 何かの拍子にウィンドウの大きさが変わったら、決めた大きさに戻す（キャラの大きさが変わらないように）
+  win.on('resize', () => {
+    const b = win.getBounds();
+    const { w, h } = winSize();
+    if (b.width !== w || b.height !== h) win.setBounds({ x: b.x, y: b.y, width: w, height: h });
+  });
+  win.loadFile(path.join(__dirname, 'index.html'));
+}
+
+// ---- 一緒に聴くモード ----
+// PCから出ている音（Spotify・YouTubeなど何でも）を拾って、キャラが曲に乗る。
+// 音を拾う処理は画面側（renderer.js の startListen）で行う。
+// 画面共有の仕組みを使うため、ユーザー操作扱いで呼び出す（第2引数 true）。
+function setListen(on) {
+  settings.listen = !!on;
+  saveSettings(settings);
+  if (!win) return;
+  win.webContents.executeJavaScript(on ? 'startListen()' : 'stopListen()', true).catch(() => {});
+  if (on) startNowPlaying();
+  else stopNowPlaying();
+}
+
+ipcMain.on('renderer-ready', () => {
+  // 最初から「一緒に聴くモード」をオンにする（メニューでオフにしたら、次からはオフのまま）
+  if (settings.listen !== false) setListen(true);
+});
+ipcMain.on('listen-failed', () => {
+  settings.listen = false;
+  saveSettings(settings);
+  stopNowPlaying();
+});
+
+// 今流れている曲名を Windows から教えてもらう（Windowsのみ・取れなくても動作には影響なし）
+let nowPlayingProc = null;
+function startNowPlaying() {
+  if (process.platform !== 'win32' || nowPlayingProc) return;
+  try {
+    nowPlayingProc = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', NOWPLAYING_PS1],
+      { windowsHide: true }
+    );
+  } catch (e) {
+    nowPlayingProc = null;
+    return;
+  }
+  let buf = '';
+  nowPlayingProc.stdout.setEncoding('utf8');
+  nowPlayingProc.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      try {
+        const info = JSON.parse(line);
+        if (win) win.webContents.send('now-playing', info);
+      } catch {}
+    }
+  });
+  nowPlayingProc.on('exit', () => {
+    nowPlayingProc = null;
+  });
+}
+function stopNowPlaying() {
+  if (nowPlayingProc) {
+    nowPlayingProc.kill();
+    nowPlayingProc = null;
+  }
+  if (win) win.webContents.send('now-playing', null);
+}
+
+ipcMain.on('set-ignore', (_e, ignore) => {
+  if (win) win.setIgnoreMouseEvents(ignore, { forward: true });
+});
+
+// ドラッグで移動するときは、位置だけを変えて大きさは必ずそのままにする。
+// （Windows で画面の拡大率が100%以外だと、setPosition だけでウィンドウが少しずつ大きくなることがあるため、
+//   毎回「この大きさで」と指定して動かす）
+ipcMain.on('move-by', (_e, dx, dy) => {
+  if (!win) return;
+  const b = win.getBounds();
+  const { w, h } = winSize();
+  win.setBounds({ x: Math.round(b.x + dx), y: Math.round(b.y + dy), width: w, height: h });
+});
+
+// ---- 右クリックメニュー ----
+ipcMain.on('show-menu', () => {
+  const songs = listSongs();
+  const template = [
+    {
+      label: '曲を再生',
+      submenu: songs.length
+        ? songs.map((f) => ({ label: f, click: () => playFile(path.join(SONG_DIR, f)) }))
+        : [{ label: '（songs フォルダに曲がありません）', enabled: false }],
+    },
+    {
+      label: 'ファイルを選んで再生…',
+      click: async () => {
+        const r = await dialog.showOpenDialog(win, {
+          properties: ['openFile'],
+          filters: [{ name: 'Audio', extensions: AUDIO_EXT }],
+        });
+        if (!r.canceled && r.filePaths[0]) playFile(r.filePaths[0]);
+      },
+    },
+    { label: '停止', click: () => win.webContents.send('stop') },
+    {
+      label: '一緒に聴くモード（PCの音に乗る）',
+      type: 'checkbox',
+      checked: !!settings.listen,
+      click: (item) => setListen(item.checked),
+    },
+    { type: 'separator' },
+    { label: 'キャラを変える', submenu: characterMenu() },
+    { label: '大きさ', submenu: sizeMenu() },
+    { label: 'songs フォルダを開く', click: () => shell.openPath(SONG_DIR) },
+    { type: 'separator' },
+    { label: 'アップデート', submenu: updateMenu() },
+    { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },
+    { label: '終了', click: () => app.quit() },
+  ];
+  Menu.buildFromTemplate(template).popup({ window: win });
+});
+
+// ---- 外部からの操作（このPCからのみ） ----
+//   GET  /songs                 曲の一覧
+//   POST /play?song=曲名        再生（名前の一部だけでもOK）
+//   POST /stop                  停止
+//   POST /character?name=bob    キャラ変更
+//   POST /listen?on=1           一緒に聴くモード（on=0 で解除）
+function startControlServer() {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, `http://127.0.0.1:${CONTROL_PORT}`);
+    const send = (code, body) => {
+      res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(body));
+    };
+    if (url.pathname === '/songs') return send(200, listSongs());
+    if (url.pathname === '/stop') {
+      win.webContents.send('stop');
+      return send(200, { ok: true });
+    }
+    if (url.pathname === '/play') {
+      const song = (url.searchParams.get('song') || '').trim();
+      const songs = listSongs();
+      const hit =
+        songs.find((f) => f === song) ||
+        songs.find((f) => f.toLowerCase().includes(song.toLowerCase()));
+      if (!song || !hit) return send(404, { ok: false, error: 'song not found', songs });
+      playFile(path.join(SONG_DIR, hit));
+      return send(200, { ok: true, playing: hit });
+    }
+    if (url.pathname === '/character') {
+      const name = url.searchParams.get('name');
+      if (name === 'random') {
+        randomCharacter();
+        return send(200, { ok: true, character: currentCharacter() });
+      }
+      if (name === 'daily') {
+        backToDaily();
+        return send(200, { ok: true, character: currentCharacter() });
+      }
+      if (!loadCharacters()[name]) return send(404, { ok: false, characters: Object.keys(loadCharacters()) });
+      chooseCharacter(name);
+      return send(200, { ok: true, character: name });
+    }
+    if (url.pathname === '/listen') {
+      setListen(url.searchParams.get('on') !== '0');
+      return send(200, { ok: true, listen: !!settings.listen });
+    }
+    send(404, { ok: false });
+  });
+  server.on('error', (e) => console.error('操作用サーバーを起動できません:', e.message));
+  server.listen(CONTROL_PORT, '127.0.0.1');
+}
+
+// 2つ目を起動しようとしたら、すでに出ている子が跳ねるだけにする（二重起動しない）
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (win) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
+  });
+}
+
+// ---- 自動アップデート（exe として入れたときだけ） ----
+// GitHub のリリースに新しい版が出ていたら、裏でダウンロードして、次に終了したときに入れ替える
+let updater = null;
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  try {
+    updater = require('electron-updater').autoUpdater;
+  } catch (e) {
+    console.error('自動アップデートを使えません:', e.message);
+    return;
+  }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  const say = (text) => {
+    if (win) win.webContents.executeJavaScript(`flash(${JSON.stringify(text)})`).catch(() => {});
+  };
+  updater.on('update-available', (info) => say(`新しい版 ${info.version} をダウンロード中…`));
+  updater.on('update-downloaded', (info) => {
+    updateReady = info.version;
+    say(`新しい版 ${info.version} の準備ができたよ`);
+  });
+  updater.on('error', (e) => console.error('アップデートの確認に失敗:', e && e.message));
+  const check = () => updater.checkForUpdates().catch(() => {});
+  setTimeout(check, 10 * 1000);
+  setInterval(check, 6 * 60 * 60 * 1000); // 6時間ごと
+}
+let updateReady = null;
+function updateMenu() {
+  const items = [{ label: `バージョン ${app.getVersion()}`, enabled: false }];
+  if (!app.isPackaged) return items;
+  if (updateReady) {
+    items.push({ label: `今すぐ ${updateReady} に更新して再起動`, click: () => updater && updater.quitAndInstall() });
+  } else {
+    items.push({
+      label: 'アップデートを確認',
+      click: () => {
+        if (!updater) return;
+        updater
+          .checkForUpdates()
+          .then((r) => {
+            const latest = r && r.updateInfo && r.updateInfo.version;
+            if (latest === app.getVersion())
+              win.webContents.executeJavaScript('flash("最新の版だよ")').catch(() => {});
+          })
+          .catch(() => win.webContents.executeJavaScript('flash("確認できませんでした")').catch(() => {}));
+      },
+    });
+  }
+  return items;
+}
+
+app.whenReady().then(() => {
+  if (!gotLock) return;
+  settings = loadSettings();
+  // 曲フォルダがなければ作って、テスト用の曲を1つ入れておく
+  if (!fs.existsSync(SONG_DIR)) {
+    fs.mkdirSync(SONG_DIR, { recursive: true });
+    if (SONG_DIR !== BUNDLED_SONGS && fs.existsSync(BUNDLED_SONGS)) {
+      for (const f of fs.readdirSync(BUNDLED_SONGS)) {
+        try {
+          fs.copyFileSync(path.join(BUNDLED_SONGS, f), path.join(SONG_DIR, f));
+        } catch {}
+      }
+    }
+  }
+  setupAutoUpdate();
+
+  // 画面側から「PCの音をちょうだい」と頼まれたら、画面選択なしでPC全体の音（loopback）を渡す。
+  // 映像も一緒に渡されるが、画面側ですぐ止めて使わない。
+  session.defaultSession.setDisplayMediaRequestHandler(
+    (_request, callback) => {
+      desktopCapturer
+        .getSources({ types: ['screen'] })
+        .then((sources) => callback({ video: sources[0], audio: 'loopback' }))
+        .catch(() => callback(null));
+    },
+    { useSystemPicker: false }
+  );
+
+  // 大きさ：自由に変えられるようになる前の大きさを「いちばん大きい」として引き継ぐ
+  if (!settings.maxScale) {
+    settings.maxScale = OLD_SIZES[settings.size] || 0.3;
+    settings.scale = settings.maxScale;
+    delete settings.size;
+    saveSettings(settings);
+  }
+
+  // 以前の版の「選んだキャラ」設定は、固定として引き継ぐ
+  if (settings.character && !settings.mode) {
+    settings.mode = 'fixed';
+    settings.fixed = settings.character;
+    delete settings.character;
+    saveSettings(settings);
+  }
+
+  createWindow();
+  startControlServer();
+  // 起動したまま日付が変わったら、今日の子に交代する
+  setInterval(applyCharacter, 60 * 1000);
+});
+
+app.on('window-all-closed', () => app.quit());
+app.on('will-quit', stopNowPlaying);

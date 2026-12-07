@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:" />
+  <title>Desktop Mascot</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      font-family: "Yu Gothic UI", "Meiryo", sans-serif;
+    }
+    canvas { display: block; }
+    #now {
+      position: absolute;
+      left: 50%;
+      top: 6px;
+      transform: translateX(-50%);
+      max-width: 92%;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(28, 30, 48, 0.85);
+      color: #cfeaff;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #now.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div id="now"></div>
+  <canvas id="c"></canvas>
+  <script src="./renderer.js"></script>
+</body>
+</html>

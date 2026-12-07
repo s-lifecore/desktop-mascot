@@ -1,0 +1,76 @@
+{
+  "name": "desktop-mascot",
+  "productName": "DesktopMascot",
+  "version": "0.3.1",
+  "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
+  "author": "Sudo Takumi",
+  "main": "main.js",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/s-lifecore/desktop-mascot.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "player": "node player.js",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.slifecore.desktopmascot",
+    "productName": "DesktopMascot",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "player.js",
+      "nowplaying.ps1",
+      "package.json",
+      "characters/**/*",
+      "songs/テスト用ハミング.wav"
+    ],
+    "asarUnpack": [
+      "nowplaying.ps1"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "デスクトップマスコット",
+      "artifactName": "DesktopMascot-Setup-${version}.${ext}",
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "s-lifecore",
+        "repo": "desktop-mascot",
+        "releaseType": "release"
+      }
+    ]
+  }
+}
