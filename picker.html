@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-i18n-doc="picker.windowTitle">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' mascot:" />
@@ -119,20 +119,25 @@
     }
     .card.current .now { display: block; }
     #empty { display: none; margin: 40px 0; text-align: center; color: #777; }
+    /* 言語ごとに、その言語向けの Windows の文字を使う */
+    html:lang(en) body { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; }
+    html:lang(zh-CN) body { font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+    html:lang(ko) body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; }
   </style>
 </head>
 <body>
   <header>
     <div class="bar">
       <span id="status"></span>
-      <input id="search" type="search" placeholder="名前でさがす" />
-      <button id="random">ランダム</button>
-      <label class="fix"><input id="fixed" type="checkbox" />この子に固定する</label>
+      <input id="search" type="search" placeholder="名前でさがす" data-i18n-placeholder="picker.search" />
+      <button id="random" data-i18n="picker.random">ランダム</button>
+      <label class="fix"><input id="fixed" type="checkbox" /><span data-i18n="picker.fix">この子に固定する</span></label>
     </div>
     <div id="tabs"></div>
   </header>
   <main id="list"></main>
-  <p id="empty">見つかりませんでした</p>
+  <p id="empty" data-i18n="picker.empty">見つかりませんでした</p>
+  <script src="./i18n-renderer.js"></script>
   <script src="./picker.js"></script>
 </body>
 </html>

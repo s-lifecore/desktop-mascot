@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-i18n-doc="setup.windowTitle">
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:" />
@@ -55,20 +55,24 @@
     button.primary { background: #2f6fd6; border-color: #2f6fd6; color: #fff; }
     button:disabled { opacity: 0.45; cursor: default; }
     #bgrow.hidden { display: none; }
+    /* 言語ごとに、その言語向けの Windows の文字を使う */
+    html:lang(en) body { font-family: "Segoe UI", "Yu Gothic UI", sans-serif; }
+    html:lang(zh-CN) body { font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; }
+    html:lang(ko) body { font-family: "Malgun Gothic", "맑은 고딕", sans-serif; }
   </style>
 </head>
 <body>
-  <h1 id="title">自分のキャラを追加</h1>
+  <h1 id="title" data-i18n="setup.title.add">自分のキャラを追加</h1>
 
   <div class="row">
-    <label for="name">名前</label>
+    <label for="name" data-i18n="setup.name">名前</label>
     <input id="name" type="text" maxlength="30" />
   </div>
 
   <div class="row" id="bgrow">
-    <label><input id="removeBg" type="checkbox" /> 背景を消す</label>
-    <label title="髪のすき間など、まわりを囲まれた背景も消します。服や髪が背景と同じ色だと、そこまで消えることがあります"><input id="holes" type="checkbox" /> すき間も消す</label>
-    <label for="tol">消す強さ</label>
+    <label><input id="removeBg" type="checkbox" /> <span data-i18n="setup.removeBg">背景を消す</span></label>
+    <label data-i18n-title="setup.holesHint"><input id="holes" type="checkbox" /> <span data-i18n="setup.holes">すき間も消す</span></label>
+    <label for="tol" data-i18n="setup.tolerance">消す強さ</label>
     <input id="tol" type="range" min="4" max="80" value="28" />
   </div>
 
@@ -76,21 +80,22 @@
 
   <div id="step"></div>
   <div class="row">
-    <label for="eyeSize">目の大きさ</label>
+    <label for="eyeSize" data-i18n="setup.eyeSize">目の大きさ</label>
     <input id="eyeSize" type="range" min="4" max="80" value="15" />
-    <button id="redo">目と口をやり直す</button>
+    <button id="redo" data-i18n="setup.redo">目と口をやり直す</button>
   </div>
   <div class="hint">
-    まばたきは、目の丸の中を肌の色で上から塗って描きます。丸が黒目と白目をちょうど囲むくらいに合わせてください。<br />
-    目を閉じている絵・横を向いている絵は、目と口を設定せずに「揺れのみ」で保存するのがおすすめです。
+    <span data-i18n="setup.hint1"></span><br />
+    <span data-i18n="setup.hint2"></span>
   </div>
 
   <div class="buttons">
-    <button id="cancel">キャンセル</button>
-    <button id="saveSway">目と口なしで保存（揺れのみ）</button>
-    <button id="save" class="primary" disabled>保存する</button>
+    <button id="cancel" data-i18n="setup.cancel">キャンセル</button>
+    <button id="saveSway" data-i18n="setup.saveSway">目と口なしで保存（揺れのみ）</button>
+    <button id="save" class="primary" disabled data-i18n="setup.save">保存する</button>
   </div>
 
+  <script src="./i18n-renderer.js"></script>
   <script src="./setup.js"></script>
 </body>
 </html>

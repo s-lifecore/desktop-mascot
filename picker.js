@@ -25,7 +25,7 @@ function labelOf(name) {
 
 function renderTabs() {
   tabsEl.replaceChildren();
-  const all = [{ id: 'all', label: 'すべて' }, ...data.kinds.map((k) => ({ id: k.id, label: k.label }))];
+  const all = [{ id: 'all', label: t('picker.all') }, ...data.kinds.map((k) => ({ id: k.id, label: k.label }))];
   if (!all.some((t) => t.id === tab)) tab = 'all';
   for (const t of all) {
     const b = el('button', t.id === tab ? 'on' : '', t.label);
@@ -53,8 +53,8 @@ function makeCard(it) {
     thumb.append(el('div', 'model', it.type === 'vrm' ? '3D' : 'Live2D'));
   }
   card.append(thumb, el('div', 'name', it.label));
-  if (it.swayOnly) card.append(el('span', 'tag', '揺れのみ'));
-  card.append(el('span', 'now', 'いまの子'));
+  if (it.swayOnly) card.append(el('span', 'tag', t('picker.swayOnly')));
+  card.append(el('span', 'now', t('picker.current')));
   card.addEventListener('click', () => {
     window.picker.choose(it.name);
     setCurrent(it.name);
@@ -75,10 +75,10 @@ function renderList() {
       .filter((g) => g.items.length);
     if (!groups.length) continue;
     const total = groups.reduce((n, g) => n + g.items.length, 0);
-    listEl.append(el('h2', '', `${k.label}（${total}${k.unit}）`));
+    listEl.append(el('h2', '', t('picker.count', { label: k.label, n: total, unit: k.unit })));
     for (const g of groups) {
       // グループが1つだけの種類（自分のキャラ・どうぶつ）は、見出しを重ねない
-      if (k.groups.length > 1) listEl.append(el('h3', '', `${g.label}（${g.items.length}${k.unit}）`));
+      if (k.groups.length > 1) listEl.append(el('h3', '', t('picker.count', { label: g.label, n: g.items.length, unit: k.unit })));
       const grid = el('div', 'grid');
       for (const it of g.items) grid.append(makeCard(it));
       listEl.append(grid);
@@ -92,7 +92,7 @@ function renderList() {
 function setCurrent(name) {
   data.current = name;
   for (const [n, c] of cards) c.classList.toggle('current', n === name);
-  statusEl.textContent = `${data.fixed ? '固定中' : '今日の子'}：${labelOf(name)}`;
+  statusEl.textContent = t(data.fixed ? 'picker.statusFixed' : 'picker.statusToday', { name: labelOf(name) });
   fixedEl.checked = !!data.fixed;
 }
 
@@ -106,6 +106,15 @@ async function load() {
 }
 
 searchEl.addEventListener('input', renderList);
+// 言語を切り替えたら、文言と一覧（キャラの名前も訳す）を作り直す
+window.i18n.onChange(async (pack) => {
+  applyI18n(pack);
+  const scroll = window.scrollY;
+  data = await window.picker.getData();
+  renderTabs();
+  renderList();
+  window.scrollTo(0, scroll);
+});
 document.getElementById('random').addEventListener('click', () => window.picker.random());
 fixedEl.addEventListener('change', () => window.picker.setFixed(fixedEl.checked));
 window.picker.onCurrent((info) => {

@@ -15,12 +15,8 @@ let points = []; // [左目, 右目, 口]（切り抜いた画像の座標）
 let view = { s: 1, ox: 0, oy: 0 }; // 表示の倍率とずれ
 let editing = null; // 既存のキャラを直すときの情報
 
-const STEPS = [
-  '① 向かって左の目の、まん中をクリックしてください',
-  '② 向かって右の目の、まん中をクリックしてください',
-  '③ 口のところをクリックしてください',
-  '目と口の位置が決まりました。丸の大きさを合わせて「保存する」を押してください',
-];
+// 手順の案内（文言は locales/*.json の setup.step1〜4）
+const STEPS = ['setup.step1', 'setup.step2', 'setup.step3', 'setup.step4'];
 
 function fitStage() {
   const r = stage.getBoundingClientRect();
@@ -167,7 +163,7 @@ function draw() {
     }
     sctx.stroke();
   });
-  $('step').textContent = STEPS[Math.min(points.length, 3)];
+  $('step').textContent = t(STEPS[Math.min(points.length, 3)]);
   $('save').disabled = points.length < 3;
 }
 
@@ -202,7 +198,7 @@ async function save(withFace) {
   const blob = await new Promise((res) => processed.toBlob(res, 'image/png'));
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const rx = +$('eyeSize').value;
-  const cfg = { label: $('name').value.trim() || '自分のキャラ' };
+  const cfg = { label: $('name').value.trim() || t('setup.defaultName') };
   if (withFace && points.length >= 3) {
     cfg.eyes = [points[0], points[1]].sort((a, b) => a[0] - b[0]);
     cfg.eyeRx = rx;
@@ -216,10 +212,21 @@ $('save').onclick = () => save(true);
 $('saveSway').onclick = () => save(false);
 $('cancel').onclick = () => window.setup.cancel();
 
+// ---------- 言語 ----------
+function setTitle() {
+  $('title').dataset.i18n = editing ? 'setup.title.edit' : 'setup.title.add';
+  $('title').textContent = t($('title').dataset.i18n);
+}
+window.i18n.onChange((pack) => {
+  applyI18n(pack);
+  setTitle();
+  if (processed) $('step').textContent = t(STEPS[Math.min(points.length, 3)]);
+});
+
 // ---------- 読み込み ----------
 window.setup.onLoad(async (job) => {
   editing = job.key ? job : null;
-  $('title').textContent = editing ? 'キャラの目と口を直す' : '自分のキャラを追加';
+  setTitle();
   $('name').value = job.label || '';
   const blob = new Blob([job.bytes]);
   const bmp = await createImageBitmap(blob);

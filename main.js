@@ -19,6 +19,7 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
+const i18n = require('./i18n');
 
 // 外部から再生指示を送ったときに、クリックなしですぐ音を鳴らせるようにする
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -190,7 +191,7 @@ function openSetup(job) {
   setupWin = new BrowserWindow({
     width: 640,
     height: 800,
-    title: '自分のキャラを設定',
+    title: tr('setup.windowTitle'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'setup-preload.js') },
   });
@@ -391,7 +392,7 @@ function openPicker() {
     height: 640,
     minWidth: 420,
     minHeight: 360,
-    title: 'キャラを選ぶ',
+    title: tr('picker.windowTitle'),
     autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'picker-preload.js') },
   });
@@ -400,21 +401,23 @@ function openPicker() {
 }
 function pickerData() {
   const config = loadCharacters();
+  const t = i18n.makeT(currentLang());
   const kinds = [];
   for (const [id, groups] of groupCharacters(config)) {
     if (!groups.size) continue;
     const info = kindInfo(id);
     kinds.push({
       id,
-      label: info.label,
-      unit: info.unit,
+      label: t(`kind.${id}`) === `kind.${id}` ? info.label : t(`kind.${id}`),
+      unit: t(info.unit === '匹' ? 'unit.animal' : 'unit.person'),
       groups: [...groups].map(([g, names]) => ({
-        label: g,
+        label: t.char(g),
         items: names.map((name) => {
           const c = config[name];
           // 組み込みの子は画面と同じフォルダから、自分のキャラは mascot:// で読む。モデルは絵がないので文字で出す
           const img = c.type ? null : c.custom ? `mascot://custom/${encodeURI(c.file)}` : `characters/${encodeURI(c.file)}`;
-          return { name, label: c.label || name, img, type: c.type || 'image', swayOnly: !c.type && !c.eyes };
+          // 組み込みの子の名前は訳す（自分のキャラは付けた名前のまま）
+          return { name, label: c.custom ? c.label || name : t.char(c.label || name), img, type: c.type || 'image', swayOnly: !c.type && !c.eyes };
         }),
       })),
     });
@@ -783,6 +786,46 @@ function autoStartItem() {
     : { label: 'PC の起動時に自動で起動する（exe 版だけ）', enabled: false };
 }
 
+// ---- 設定画面の言語 ----
+// 'auto'（Windows に合わせる）か、locales にある言語。今のところ訳しているのは設定画面（自分のキャラ・画像の一覧）
+function currentLang() {
+  return i18n.resolveLang(settings.lang || 'auto', app.getLocale());
+}
+function i18nPack() {
+  const lang = currentLang();
+  return { lang, strings: i18n.strings(lang) };
+}
+function tr(key, vars) {
+  return i18n.makeT(currentLang())(key, vars);
+}
+ipcMain.on('i18n-get', (e) => {
+  e.returnValue = i18nPack();
+});
+function setLang(lang) {
+  settings.lang = lang;
+  saveSettings(settings);
+  const pack = i18nPack();
+  if (setupWin && !setupWin.isDestroyed()) {
+    setupWin.setTitle(tr('setup.windowTitle'));
+    setupWin.webContents.send('i18n-changed', pack);
+  }
+  if (pickerWin && !pickerWin.isDestroyed()) {
+    pickerWin.setTitle(tr('picker.windowTitle'));
+    pickerWin.webContents.send('i18n-changed', pack);
+  }
+}
+function langItem() {
+  const sel = settings.lang || 'auto';
+  return {
+    label: '設定画面の言語 / Language',
+    submenu: [
+      { label: '自動（Windows に合わせる） / Auto', type: 'radio', checked: sel === 'auto', click: () => setLang('auto') },
+      { type: 'separator' },
+      ...i18n.languageNames().map((l) => ({ label: l.name, type: 'radio', checked: sel === l.id, click: () => setLang(l.id) })),
+    ],
+  };
+}
+
 // ---- 右クリックメニュー ----
 // キャラの右クリックと、タスクトレイのアイコンで同じメニューを使う
 function menuTemplate() {
@@ -817,6 +860,7 @@ function menuTemplate() {
     { label: '大きさ', submenu: sizeMenu() },
     { label: 'songs フォルダを開く', click: openSongDir },
     autoStartItem(),
+    langItem(),
     { type: 'separator' },
     { label: 'アップデート', submenu: updateMenu() },
     { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },
