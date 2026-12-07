@@ -21,6 +21,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `renderer.js` | 描画、まばたき・口パク・表情・揺れ、音の解析、マウス操作、VRM / Live2D の切り替え |
 | `index.html` | 画面。CSP がここにある |
 | `setup.html` / `setup.js` / `setup-preload.js` | 自分のキャラ（画像）を追加する設定画面。背景の切り抜きと、目・口の位置指定 |
+| `picker.html` / `picker.js` / `picker-preload.js` | 画像の一覧からキャラを選ぶ画面。一覧のデータは `main.js` の `pickerData()`、分け方はメニューと同じ `groupCharacters()` |
 | `src/vrm-view.js` / `src/live2d-view.js` | VRM・Live2D 表示部品のソース |
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |

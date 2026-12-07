@@ -135,6 +135,7 @@ function applyCharacter() {
     shownCharacter = name;
     win.webContents.send('set-character', name);
   }
+  notifyPicker();
 }
 
 // メニューやプレイヤーから選んだとき
@@ -376,11 +377,89 @@ const CHARACTER_KINDS = [
   { id: 'animal', label: 'どうぶつ', unit: '匹' },
   { id: 'other', label: 'そのほか', unit: '人' },
 ];
+// ---- 画像の一覧からキャラを選ぶ画面 ----
+// クリックするとすぐその子に替わる。画面は開いたままなので、続けて見比べられる
+let pickerWin = null;
+function openPicker() {
+  if (pickerWin) {
+    pickerWin.show();
+    pickerWin.focus();
+    return;
+  }
+  pickerWin = new BrowserWindow({
+    width: 780,
+    height: 640,
+    minWidth: 420,
+    minHeight: 360,
+    title: 'キャラを選ぶ',
+    autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'picker-preload.js') },
+  });
+  pickerWin.loadFile(path.join(__dirname, 'picker.html'));
+  pickerWin.on('closed', () => (pickerWin = null));
+}
+function pickerData() {
+  const config = loadCharacters();
+  const kinds = [];
+  for (const [id, groups] of groupCharacters(config)) {
+    if (!groups.size) continue;
+    const info = kindInfo(id);
+    kinds.push({
+      id,
+      label: info.label,
+      unit: info.unit,
+      groups: [...groups].map(([g, names]) => ({
+        label: g,
+        items: names.map((name) => {
+          const c = config[name];
+          // 組み込みの子は画面と同じフォルダから、自分のキャラは mascot:// で読む。モデルは絵がないので文字で出す
+          const img = c.type ? null : c.custom ? `mascot://custom/${encodeURI(c.file)}` : `characters/${encodeURI(c.file)}`;
+          return { name, label: c.label || name, img, type: c.type || 'image', swayOnly: !c.type && !c.eyes };
+        }),
+      })),
+    });
+  }
+  return { kinds, current: currentCharacter(), fixed: settings.mode === 'fixed' };
+}
+ipcMain.handle('picker-data', () => pickerData());
+ipcMain.on('picker-choose', (_e, name) => {
+  if (loadCharacters()[name]) chooseCharacter(name);
+});
+ipcMain.on('picker-random', () => randomCharacter());
+ipcMain.on('picker-fixed', (_e, on) => {
+  setFixed(!!on);
+  notifyPicker();
+});
+// 今の子が替わったら、一覧の印も付け直す（メニューや日替わりで替わったときも）
+function notifyPicker() {
+  if (pickerWin && !pickerWin.isDestroyed()) {
+    pickerWin.webContents.send('picker-current', { current: currentCharacter(), fixed: settings.mode === 'fixed' });
+  }
+}
+
+// キャラを「種類 → グループ → キャラ名の一覧」に分ける（メニューと画像一覧で共通）
+function groupCharacters(config) {
+  const kinds = new Map(CHARACTER_KINDS.map((k) => [k.id, new Map()]));
+  for (const [name, c] of Object.entries(config)) {
+    const kind = kinds.has(c.kind) ? c.kind : 'other';
+    const groups = kinds.get(kind);
+    const g = c.group || 'そのほか';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(name);
+  }
+  return kinds;
+}
+function kindInfo(id) {
+  return CHARACTER_KINDS.find((k) => k.id === id) || { id, label: id, unit: '人' };
+}
+function typeSuffix(c) {
+  return c.type === 'vrm' ? '（3D）' : c.type === 'live2d' ? '（Live2D）' : c.eyes ? '' : '（揺れのみ）';
+}
 function kindMenus(kinds) {
   const menus = [];
   for (const [id, groups] of kinds) {
     if (!groups.size) continue;
-    const info = CHARACTER_KINDS.find((k) => k.id === id) || { label: id, unit: '人' };
+    const info = kindInfo(id);
     const total = [...groups.values()].reduce((n, items) => n + items.length, 0);
     const submenu =
       groups.size === 1
@@ -396,24 +475,27 @@ function characterMenu() {
   const fixed = settings.mode === 'fixed';
   // 一覧は「種類（女の子・男の子・どうぶつ…）→ グループ → キャラ」の順にたどる。
   // 種類が1つのグループしか持たないとき（自分のキャラ・どうぶつ）は、グループの段をはさまない
-  const kinds = new Map(CHARACTER_KINDS.map((k) => [k.id, new Map()]));
-  for (const [name, c] of Object.entries(config)) {
-    const kind = kinds.has(c.kind) ? c.kind : 'other';
-    if (!kinds.has(kind)) kinds.set(kind, new Map());
-    const groups = kinds.get(kind);
-    const g = c.group || 'そのほか';
-    if (!groups.has(g)) groups.set(g, []);
-    groups.get(g).push({
-      label: (c.label || name) + (c.type === 'vrm' ? '（3D）' : c.type === 'live2d' ? '（Live2D）' : c.eyes ? '' : '（揺れのみ）'),
-      type: 'radio',
-      checked: cur === name,
-      click: () => chooseCharacter(name),
-    });
+  const kinds = new Map();
+  for (const [id, groups] of groupCharacters(config)) {
+    const g2 = new Map();
+    for (const [g, names] of groups) {
+      g2.set(
+        g,
+        names.map((name) => ({
+          label: (config[name].label || name) + typeSuffix(config[name]),
+          type: 'radio',
+          checked: cur === name,
+          click: () => chooseCharacter(name),
+        }))
+      );
+    }
+    kinds.set(id, g2);
   }
   return [
     { label: `${fixed ? '固定中' : '今日の子'}：${(config[cur] && config[cur].label) || cur}`, enabled: false },
     { label: 'ランダムで選び直す', click: randomCharacter },
-    { label: '一覧から選ぶ', submenu: kindMenus(kinds) },
+    { label: '画像の一覧から選ぶ…', click: openPicker },
+    { label: '名前の一覧から選ぶ', submenu: kindMenus(kinds) },
     { type: 'separator' },
     { label: 'この子に固定する', type: 'checkbox', checked: fixed, click: (item) => setFixed(item.checked) },
     { label: 'おまかせ（日替わり）に戻す', enabled: fixed || !!(settings.override && settings.override.date === today()), click: backToDaily },
