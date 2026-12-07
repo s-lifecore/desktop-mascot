@@ -1,7 +1,7 @@
 {
   "name": "desktop-mascot",
   "productName": "DesktopMascot",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "description": "デスクトップに常駐して、音楽に合わせて口パクするミニキャラ",
   "author": "Sudo Takumi",
   "main": "main.js",
@@ -46,7 +46,8 @@
       "package.json",
       "characters/**/*",
       "songs/テスト用ハミング.wav",
-      "vendor/**/*"
+      "vendor/**/*",
+      "assets/**/*"
     ],
     "asarUnpack": [
       "nowplaying.ps1"

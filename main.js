@@ -12,6 +12,7 @@ const {
   desktopCapturer,
   protocol,
   net,
+  Tray,
 } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
@@ -658,7 +659,8 @@ ipcMain.on('move-by', (_e, dx, dy) => {
 });
 
 // ---- 右クリックメニュー ----
-ipcMain.on('show-menu', () => {
+// キャラの右クリックと、タスクトレイのアイコンで同じメニューを使う
+function menuTemplate() {
   const songs = listSongs();
   const template = [
     {
@@ -694,8 +696,56 @@ ipcMain.on('show-menu', () => {
     { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },
     { label: '終了', click: () => app.quit() },
   ];
-  Menu.buildFromTemplate(template).popup({ window: win });
+  return template;
+}
+ipcMain.on('show-menu', () => {
+  if (!winAlive()) return;
+  Menu.buildFromTemplate(menuTemplate()).popup({ window: win });
 });
+
+// ---- タスクトレイ（画面右下の通知領域）のアイコン ----
+// 左クリック：隠していたら出す／出ていたら跳ねて返事をする。右クリック：メニュー
+let tray = null;
+const TRAY_TITLE = 'デスクトップマスコット';
+function showMascot() {
+  if (!winAlive()) return;
+  if (!win.isVisible()) win.showInactive();
+  win.webContents.executeJavaScript('hop()').catch(() => {});
+}
+// 画面の外に行ってしまったときのために、右下（はじめの場所）に戻す
+function resetPosition() {
+  if (!winAlive()) return;
+  const { workArea } = screen.getPrimaryDisplay();
+  const { w, h } = winSize();
+  win.setBounds({ x: workArea.x + workArea.width - w - 24, y: workArea.y + workArea.height - h, width: w, height: h });
+  showMascot();
+}
+function trayTemplate() {
+  const visible = winAlive() && win.isVisible();
+  return [
+    visible
+      ? { label: '隠す', click: () => winAlive() && win.hide() }
+      : { label: '表示する', click: showMascot },
+    { label: '右下に戻す', click: resetPosition },
+    { type: 'separator' },
+    ...menuTemplate(),
+  ];
+}
+function updateTrayTip() {
+  if (tray) tray.setToolTip(updateReady ? `${TRAY_TITLE}（新しい版 ${updateReady} があります）` : TRAY_TITLE);
+}
+function createTray() {
+  try {
+    // Windows は大きさ違いを1つにまとめた .ico を使う（画面の拡大率に合わせてくっきり出る）
+    tray = new Tray(path.join(__dirname, 'assets', process.platform === 'win32' ? 'tray.ico' : 'tray.png'));
+  } catch (e) {
+    console.error('トレイのアイコンを出せません:', e.message);
+    return;
+  }
+  updateTrayTip();
+  tray.on('click', showMascot);
+  tray.on('right-click', () => tray.popUpContextMenu(Menu.buildFromTemplate(trayTemplate())));
+}
 
 // ---- 外部からの操作（このPCからのみ） ----
 //   GET  /songs                 曲の一覧
@@ -755,6 +805,8 @@ if (!gotLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
+    // 隠していたら出してから知らせる
+    if (winAlive() && !win.isVisible()) win.showInactive();
     if (winAlive()) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
   });
 }
@@ -793,6 +845,7 @@ let updateReady = null;
 // 新しい版の準備ができたら、画面側に「！」を出してもらう
 function setUpdateReady(version) {
   updateReady = version;
+  updateTrayTip();
   if (winAlive()) win.webContents.send('update-ready', version);
 }
 // 「！」をクリックされたら、今すぐ更新するか聞く
@@ -873,6 +926,7 @@ app.whenReady().then(() => {
   }
 
   createWindow();
+  createTray();
   startControlServer();
   // 起動したまま日付が変わったら、今日の子に交代する
   setInterval(applyCharacter, 60 * 1000);

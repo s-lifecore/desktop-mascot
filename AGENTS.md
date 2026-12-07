@@ -16,7 +16,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 
 | ファイル | 役割 |
 | --- | --- |
-| `main.js` | メインプロセス。ウィンドウ、右クリックメニュー、キャラ選択（日替わり・固定）、拡大縮小、曲の読み込み、操作用 HTTP サーバー（127.0.0.1:47800）、`mascot://` プロトコル、自動アップデート |
+| `main.js` | メインプロセス。ウィンドウ、右クリックメニュー、タスクトレイ、キャラ選択（日替わり・固定）、拡大縮小、曲の読み込み、操作用 HTTP サーバー（127.0.0.1:47800）、`mascot://` プロトコル、自動アップデート |
 | `preload.js` | 画面側への橋渡し（contextBridge で `window.desk` を公開） |
 | `renderer.js` | 描画、まばたき・口パク・表情・揺れ、音の解析、マウス操作、VRM / Live2D の切り替え |
 | `index.html` | 画面。CSP がここにある |
@@ -28,6 +28,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定 |
 | `characters/*.png`・`characters/more/*.png` | キャラ画像 |
 | `songs/` | 曲。リポジトリにはテスト用のハミングだけを入れる |
+| `assets/tray.ico` / `assets/tray.png` | タスクトレイのアイコン（Windows は .ico、それ以外は .png） |
 | `.github/workflows/release.yml` | `v*` タグの push で exe を作り、Releases に公開する |
 
 ## コマンド
