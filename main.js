@@ -27,12 +27,15 @@ const WIN_H = 500;
 const CONTROL_PORT = 47800; // プレイヤー（player.js）などから操作するためのポート
 const AUDIO_EXT = ['mp3', 'wav', 'ogg', 'm4a', 'flac'];
 const CHAR_DIR = path.join(__dirname, 'characters');
-// 曲を置くフォルダ：開発中はこのフォルダの songs、exe として入れたときは「ドキュメント\DesktopMascot\songs」
-// （インストール先はアプリが書き換えられない場所なので、曲は自分で書き込める場所に置く）
+// 曲を置くフォルダ：開発中はこのフォルダの songs、exe として入れたときは「%APPDATA%\DesktopMascot\songs」
+// （ドキュメントは OneDrive と同期されることが多いので使わない。フォルダは必要になったときだけ作る）
 const SONG_DIR = app.isPackaged
-  ? path.join(app.getPath('documents'), 'DesktopMascot', 'songs')
+  ? path.join(app.getPath('userData'), 'songs')
   : path.join(__dirname, 'songs');
+// アプリに同梱した曲（テスト用のハミング）。exe 版ではコピーせず、ここから直接読む
 const BUNDLED_SONGS = path.join(__dirname, 'songs');
+// 0.4.1 までの置き場所（起動時に中身を SONG_DIR へ移して片付ける）
+const LEGACY_SONG_DIR = path.join(app.getPath('documents'), 'DesktopMascot', 'songs');
 // PowerShell は exe の中（app.asar）のファイルを読めないので、外に出しておいた方を使う
 const NOWPLAYING_PS1 = path.join(__dirname, 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
 
@@ -395,12 +398,63 @@ function characterMenu() {
 function isVocal(f) {
   return /\.vocal\.[^.]+$/i.test(f);
 }
+function songFilesIn(dir) {
+  try {
+    return fs
+      .readdirSync(dir)
+      .filter((f) => AUDIO_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !isVocal(f));
+  } catch {
+    return [];
+  }
+}
+// 自分で入れた曲と同梱の曲をまとめた一覧（同じ名前なら自分で入れた方を使う）
 function listSongs() {
-  if (!fs.existsSync(SONG_DIR)) return [];
-  return fs
-    .readdirSync(SONG_DIR)
-    .filter((f) => AUDIO_EXT.includes(path.extname(f).slice(1).toLowerCase()) && !isVocal(f))
-    .sort((a, b) => a.localeCompare(b, 'ja'));
+  const names = new Set(songFilesIn(SONG_DIR));
+  if (BUNDLED_SONGS !== SONG_DIR) for (const f of songFilesIn(BUNDLED_SONGS)) names.add(f);
+  return [...names].sort((a, b) => a.localeCompare(b, 'ja'));
+}
+function songPath(name) {
+  const own = path.join(SONG_DIR, name);
+  return fs.existsSync(own) ? own : path.join(BUNDLED_SONGS, name);
+}
+function openSongDir() {
+  fs.mkdirSync(SONG_DIR, { recursive: true });
+  shell.openPath(SONG_DIR);
+}
+// 0.4.1 まではドキュメントに曲フォルダを作っていたので、中身を新しい場所へ移して片付ける。
+// 同梱曲のコピー（中身が同じもの）は消すだけ。移し先に同じ名前があるものは動かさない。
+function migrateLegacySongs() {
+  if (!app.isPackaged || !fs.existsSync(LEGACY_SONG_DIR)) return;
+  try {
+    for (const f of fs.readdirSync(LEGACY_SONG_DIR)) {
+      const from = path.join(LEGACY_SONG_DIR, f);
+      if (!fs.statSync(from).isFile()) continue;
+      const bundled = path.join(BUNDLED_SONGS, f);
+      if (
+        fs.existsSync(bundled) &&
+        fs.statSync(bundled).size === fs.statSync(from).size &&
+        fs.readFileSync(bundled).equals(fs.readFileSync(from))
+      ) {
+        fs.unlinkSync(from);
+        continue;
+      }
+      const to = path.join(SONG_DIR, f);
+      if (fs.existsSync(to)) continue;
+      fs.mkdirSync(SONG_DIR, { recursive: true });
+      try {
+        fs.renameSync(from, to);
+      } catch {
+        fs.copyFileSync(from, to);
+        fs.unlinkSync(from);
+      }
+    }
+    // 空になったフォルダだけ消す（ほかのファイルが残っていれば触らない）
+    for (const dir of [LEGACY_SONG_DIR, path.dirname(LEGACY_SONG_DIR)]) {
+      if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+    }
+  } catch (e) {
+    console.warn('古い曲フォルダの片付けに失敗:', e.message);
+  }
 }
 function findVocal(songPath) {
   const dir = path.dirname(songPath);
@@ -596,7 +650,7 @@ ipcMain.on('show-menu', () => {
     {
       label: '曲を再生',
       submenu: songs.length
-        ? songs.map((f) => ({ label: f, click: () => playFile(path.join(SONG_DIR, f)) }))
+        ? songs.map((f) => ({ label: f, click: () => playFile(songPath(f)) }))
         : [{ label: '（songs フォルダに曲がありません）', enabled: false }],
     },
     {
@@ -620,7 +674,7 @@ ipcMain.on('show-menu', () => {
     { label: 'キャラを変える', submenu: characterMenu() },
     { label: '自分のキャラ', submenu: customMenu() },
     { label: '大きさ', submenu: sizeMenu() },
-    { label: 'songs フォルダを開く', click: () => shell.openPath(SONG_DIR) },
+    { label: 'songs フォルダを開く', click: openSongDir },
     { type: 'separator' },
     { label: 'アップデート', submenu: updateMenu() },
     { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },
@@ -654,7 +708,7 @@ function startControlServer() {
         songs.find((f) => f === song) ||
         songs.find((f) => f.toLowerCase().includes(song.toLowerCase()));
       if (!song || !hit) return send(404, { ok: false, error: 'song not found', songs });
-      playFile(path.join(SONG_DIR, hit));
+      playFile(songPath(hit));
       return send(200, { ok: true, playing: hit });
     }
     if (url.pathname === '/character') {
@@ -745,17 +799,8 @@ function updateMenu() {
 app.whenReady().then(() => {
   if (!gotLock) return;
   settings = loadSettings();
-  // 曲フォルダがなければ作って、テスト用の曲を1つ入れておく
-  if (!fs.existsSync(SONG_DIR)) {
-    fs.mkdirSync(SONG_DIR, { recursive: true });
-    if (SONG_DIR !== BUNDLED_SONGS && fs.existsSync(BUNDLED_SONGS)) {
-      for (const f of fs.readdirSync(BUNDLED_SONGS)) {
-        try {
-          fs.copyFileSync(path.join(BUNDLED_SONGS, f), path.join(SONG_DIR, f));
-        } catch {}
-      }
-    }
-  }
+  // 曲フォルダは起動時には作らない（「songs フォルダを開く」を押したときに作る）
+  migrateLegacySongs();
   registerMascotProtocol();
   setupAutoUpdate();
 

@@ -50,7 +50,7 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 - `mascot://` は `userData` 配下の決まったフォルダの中だけを返します（パスの外に出ないか確認している）。この確認は外さないでください。
 - VRM と Live2D の表示部品は、どちらも同じ形の API を持ちます。`load(url)`・`update(state, dt)`・`hit(x, y, dpr)`・`headPoint()`・`dispose()` です。新しい形式を足すときも同じ形にそろえてください。
 - 二重起動はしません（single instance lock）。2 つ目を起動すると、すでに出ている子が跳ねて知らせます。
-- 曲の置き場所は、exe 版では `ドキュメント\DesktopMascot\songs`、開発中はリポジトリの `songs/` です。
+- 曲の置き場所は、exe 版では `%APPDATA%\DesktopMascot\songs`（`userData`）、開発中はリポジトリの `songs/` です。ドキュメントは OneDrive と同期されることが多いので使いません。起動時にフォルダを作らないでください（「songs フォルダを開く」を押したときだけ作ります）。同梱のテスト曲はコピーせず、アプリの中から直接読みます。
 
 ## 守ること
 
