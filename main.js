@@ -204,9 +204,9 @@ function openSetup(job) {
 
 async function addCustomCharacter() {
   const r = await dialog.showOpenDialog({
-    title: 'キャラの画像を選んでください',
+    title: tr('dialog.pickImage'),
     properties: ['openFile'],
-    filters: [{ name: '画像', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    filters: [{ name: tr('dialog.imageFilter'), extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
   });
   if (r.canceled || !r.filePaths[0]) return;
   const p = r.filePaths[0];
@@ -225,11 +225,11 @@ async function removeCustomCharacter(name) {
   if (!c) return;
   const r = await dialog.showMessageBox({
     type: 'question',
-    buttons: ['外す', 'やめる'],
+    buttons: [tr('dialog.removeOk'), tr('dialog.cancel')],
     defaultId: 1,
     cancelId: 1,
-    message: `「${c.label}」を外しますか？`,
-    detail: '追加した画像も消えます。元の画像ファイルはそのまま残ります。',
+    message: tr('dialog.removeQ', { name: c.label }),
+    detail: tr('dialog.removeDetail'),
   });
   if (r.response !== 0) return;
   try {
@@ -257,7 +257,7 @@ ipcMain.on('setup-save', (_e, { key, png, cfg }) => {
 // ---- 3Dモデル（VRM）を追加 ----
 async function addVrmModel() {
   const r = await dialog.showOpenDialog({
-    title: 'VRM ファイルを選んでください',
+    title: tr('dialog.pickVrm'),
     properties: ['openFile'],
     filters: [{ name: 'VRM', extensions: ['vrm'] }],
   });
@@ -283,14 +283,11 @@ async function ensureCubismCore() {
   for (;;) {
     const r = await dialog.showMessageBox({
       type: 'info',
-      buttons: ['ファイルを選ぶ', '公式サイトを開く', 'やめる'],
+      buttons: [tr('dialog.coreChoose'), tr('dialog.coreSite'), tr('dialog.cancel')],
       defaultId: 0,
       cancelId: 2,
-      message: 'Live2D を動かす準備（最初の1回だけ）',
-      detail:
-        'Live2D のモデルを動かすには、Live2D 社の「Cubism Core」というファイルが必要です。\n\n' +
-        '1. 「公式サイトを開く」から「Cubism SDK for Web」をダウンロードして展開します（利用規約を確認してください）\n' +
-        '2. 展開したフォルダの中の「Core」フォルダにある「live2dcubismcore.min.js」を、「ファイルを選ぶ」で選んでください',
+      message: tr('dialog.coreTitle'),
+      detail: tr('dialog.coreMessage'),
     });
     if (r.response === 1) {
       shell.openExternal(CUBISM_URL);
@@ -298,14 +295,14 @@ async function ensureCubismCore() {
     }
     if (r.response !== 0) return false;
     const f = await dialog.showOpenDialog({
-      title: 'live2dcubismcore.min.js を選んでください',
+      title: tr('dialog.pickCore'),
       properties: ['openFile'],
       filters: [{ name: 'Cubism Core', extensions: ['js'] }],
     });
     if (f.canceled || !f.filePaths[0]) continue;
     const text = fs.readFileSync(f.filePaths[0], 'utf8');
     if (!/Live2DCubismCore/.test(text)) {
-      await dialog.showMessageBox({ type: 'warning', message: 'このファイルは Cubism Core ではないようです', detail: '「Core」フォルダの live2dcubismcore.min.js を選んでください。' });
+      await dialog.showMessageBox({ type: 'warning', message: tr('dialog.notCore'), detail: tr('dialog.notCoreDetail') });
       continue;
     }
     fs.mkdirSync(coreDir(), { recursive: true });
@@ -326,17 +323,17 @@ function copyDir(src, dst) {
 async function addLive2dModel() {
   if (!(await ensureCubismCore())) return;
   const r = await dialog.showOpenDialog({
-    title: 'モデルの「〇〇.model3.json」を選んでください',
+    title: tr('dialog.pickModel3'),
     properties: ['openFile'],
-    filters: [{ name: 'Live2D モデル', extensions: ['json'] }],
+    filters: [{ name: tr('dialog.live2dFilter'), extensions: ['json'] }],
   });
   if (r.canceled || !r.filePaths[0]) return;
   const json = r.filePaths[0];
   if (!/\.model3\.json$/i.test(json)) {
     await dialog.showMessageBox({
       type: 'warning',
-      message: '「.model3.json」で終わるファイルを選んでください',
-      detail: 'Cubism 3 以降の形式のモデルに対応しています（古い Cubism 2 の「.model.json」には対応していません）。',
+      message: tr('dialog.notModel3'),
+      detail: tr('dialog.notModel3Detail'),
     });
     return;
   }
@@ -355,13 +352,13 @@ function customMenu() {
   const cur = currentCharacter();
   const isCustom = !!loadCustom()[cur];
   return [
-    { label: '画像から追加…', click: addCustomCharacter },
-    { label: '3Dモデル（VRM）を追加…', click: addVrmModel },
-    { label: '2Dモデル（Live2D）を追加…', click: addLive2dModel },
+    { label: tr('custom.addImage'), click: addCustomCharacter },
+    { label: tr('custom.addVrm'), click: addVrmModel },
+    { label: tr('custom.addLive2d'), click: addLive2dModel },
     { type: 'separator' },
-    { label: 'いまの子の目と口を直す…', enabled: isCustom && !loadCustom()[cur].type, click: () => editCustomCharacter(cur) },
-    { label: 'いまの子を外す…', enabled: isCustom, click: () => removeCustomCharacter(cur) },
-    { label: '（直す・外すは、自分で追加した子のときだけ使えます）', enabled: false },
+    { label: tr('custom.edit'), enabled: isCustom && !loadCustom()[cur].type, click: () => editCustomCharacter(cur) },
+    { label: tr('custom.remove'), enabled: isCustom, click: () => removeCustomCharacter(cur) },
+    { label: tr('custom.note'), enabled: false },
   ];
 }
 
@@ -458,19 +455,36 @@ function kindInfo(id) {
   return CHARACTER_KINDS.find((k) => k.id === id) || { id, label: id, unit: '人' };
 }
 function typeSuffix(c) {
-  return c.type === 'vrm' ? '（3D）' : c.type === 'live2d' ? '（Live2D）' : c.eyes ? '' : '（揺れのみ）';
+  return c.type === 'vrm' ? tr('char.3d') : c.type === 'live2d' ? tr('char.live2d') : c.eyes ? '' : tr('char.swayOnly');
+}
+// 種類の名前と数え方（「女の子（57人）」など）は、選んでいる言語で出す
+function kindLabel(id) {
+  const k = `kind.${id}`;
+  const v = tr(k);
+  return v === k ? kindInfo(id).label : v;
+}
+function kindUnit(id) {
+  return tr(kindInfo(id).unit === '匹' ? 'unit.animal' : 'unit.person');
+}
+function countLabel(label, n, id) {
+  return tr('picker.count', { label, n, unit: kindUnit(id) });
+}
+// 組み込みの子の名前は訳す（自分のキャラは付けた名前のまま）
+function charLabel(name, c) {
+  if (!c) return name;
+  return c.custom ? c.label || name : i18n.makeT(currentLang()).char(c.label || name);
 }
 function kindMenus(kinds) {
   const menus = [];
   for (const [id, groups] of kinds) {
     if (!groups.size) continue;
-    const info = kindInfo(id);
     const total = [...groups.values()].reduce((n, items) => n + items.length, 0);
+    const tc = i18n.makeT(currentLang()).char;
     const submenu =
       groups.size === 1
         ? [...groups.values()][0]
-        : [...groups].map(([g, items]) => ({ label: `${g}（${items.length}${info.unit}）`, submenu: items }));
-    menus.push({ label: `${info.label}（${total}${info.unit}）`, submenu });
+        : [...groups].map(([g, items]) => ({ label: countLabel(tc(g), items.length, id), submenu: items }));
+    menus.push({ label: countLabel(kindLabel(id), total, id), submenu });
   }
   return menus;
 }
@@ -487,7 +501,7 @@ function characterMenu() {
       g2.set(
         g,
         names.map((name) => ({
-          label: (config[name].label || name) + typeSuffix(config[name]),
+          label: charLabel(name, config[name]) + typeSuffix(config[name]),
           type: 'radio',
           checked: cur === name,
           click: () => chooseCharacter(name),
@@ -497,13 +511,13 @@ function characterMenu() {
     kinds.set(id, g2);
   }
   return [
-    { label: `${fixed ? '固定中' : '今日の子'}：${(config[cur] && config[cur].label) || cur}`, enabled: false },
-    { label: 'ランダムで選び直す', click: randomCharacter },
-    { label: '画像の一覧から選ぶ…', click: openPicker },
-    { label: '名前の一覧から選ぶ', submenu: kindMenus(kinds) },
+    { label: tr(fixed ? 'char.fixed' : 'char.today', { name: charLabel(cur, config[cur]) }), enabled: false },
+    { label: tr('char.random'), click: randomCharacter },
+    { label: tr('char.pickImage'), click: openPicker },
+    { label: tr('char.pickName'), submenu: kindMenus(kinds) },
     { type: 'separator' },
-    { label: 'この子に固定する', type: 'checkbox', checked: fixed, click: (item) => setFixed(item.checked) },
-    { label: 'おまかせ（日替わり）に戻す', enabled: fixed || !!(settings.override && settings.override.date === today()), click: backToDaily },
+    { label: tr('char.fix'), type: 'checkbox', checked: fixed, click: (item) => setFixed(item.checked) },
+    { label: tr('char.daily'), enabled: fixed || !!(settings.override && settings.override.date === today()), click: backToDaily },
   ];
 }
 
@@ -635,14 +649,14 @@ ipcMain.on('zoom-changed', (_e, zoom) => saveScale(zoom * maxScale()));
 function sizeMenu() {
   const pct = Math.round((currentScale() / maxScale()) * 100);
   return [
-    { label: `いまの大きさ：${pct}%`, enabled: false },
-    { label: '大きくする', enabled: pct < 100, click: () => setScale(currentScale() * 1.15) },
-    { label: '小さくする', enabled: currentScale() > MIN_SCALE + 0.001, click: () => setScale(currentScale() / 1.15) },
+    { label: tr('size.now', { pct }), enabled: false },
+    { label: tr('size.bigger'), enabled: pct < 100, click: () => setScale(currentScale() * 1.15) },
+    { label: tr('size.smaller'), enabled: currentScale() > MIN_SCALE + 0.001, click: () => setScale(currentScale() / 1.15) },
     { type: 'separator' },
-    { label: 'いちばん大きく（100%）', click: () => setScale(maxScale()) },
-    { label: 'いちばん小さく', click: () => setScale(MIN_SCALE) },
+    { label: tr('size.max'), click: () => setScale(maxScale()) },
+    { label: tr('size.min'), click: () => setScale(MIN_SCALE) },
     { type: 'separator' },
-    { label: 'キャラの上でマウスホイールを回しても変えられます', enabled: false },
+    { label: tr('size.wheel'), enabled: false },
   ];
 }
 
@@ -763,29 +777,29 @@ function mediaSend(cmd) {
 function mediaCommand(cmd) {
   if (!MEDIA_CMDS.includes(cmd)) return false;
   if (process.platform !== 'win32') {
-    say('曲の操作は Windows だけです');
+    say(tr('msg.mediaWindowsOnly'));
     return false;
   }
   startNowPlaying();
   mediaBefore = lastMedia && lastMedia.status;
   if (!mediaSend(cmd)) {
-    say('曲を操作できませんでした');
+    say(tr('msg.mediaFailed'));
     return false;
   }
   return true;
 }
 function onMediaResult(r) {
   if (!r.ok) {
-    say('いま操作できる曲がないよ');
+    say(tr('msg.mediaNone'));
     return;
   }
   const wasPlaying = mediaBefore === 'Playing';
   const msg = {
-    toggle: wasPlaying ? '⏸ 一時停止' : '▶ 再生',
-    play: '▶ 再生',
-    pause: '⏸ 一時停止',
-    next: '⏭ 次の曲',
-    prev: '⏮ 前の曲',
+    toggle: tr(wasPlaying ? 'media.pause' : 'media.play'),
+    play: tr('media.play'),
+    pause: tr('media.pause'),
+    next: tr('media.next'),
+    prev: tr('media.prev'),
   }[r.result];
   if (msg) say(msg, true);
 }
@@ -795,18 +809,18 @@ function say(text, hop) {
   win.webContents.executeJavaScript(`${hop ? 'hop();' : ''}flash(${JSON.stringify(text)})`).catch(() => {});
 }
 function mediaMenu() {
-  if (process.platform !== 'win32') return [{ label: '（Windows だけ）', enabled: false }];
+  if (process.platform !== 'win32') return [{ label: tr('media.windowsOnly'), enabled: false }];
   const m = lastMedia && lastMedia.status !== 'None' ? lastMedia : null;
   const playing = m && m.status === 'Playing';
-  const title = m && m.title ? `${m.title}${m.artist ? ' / ' + m.artist : ''}` : '（いま流れている曲はありません）';
+  const title = m && m.title ? `${m.title}${m.artist ? ' / ' + m.artist : ''}` : tr('media.nothing');
   return [
     { label: title.length > 40 ? title.slice(0, 39) + '…' : title, enabled: false },
     { type: 'separator' },
-    { label: playing ? '⏸ 一時停止' : '▶ 再生', enabled: !!m, click: () => mediaCommand('toggle') },
-    { label: '⏭ 次の曲', enabled: !!m, click: () => mediaCommand('next') },
-    { label: '⏮ 前の曲', enabled: !!m, click: () => mediaCommand('prev') },
+    { label: tr(playing ? 'media.pause' : 'media.play'), enabled: !!m, click: () => mediaCommand('toggle') },
+    { label: tr('media.next'), enabled: !!m, click: () => mediaCommand('next') },
+    { label: tr('media.prev'), enabled: !!m, click: () => mediaCommand('prev') },
     { type: 'separator' },
-    { label: 'キャラをダブルクリックすると、再生・一時停止を切り替えます', enabled: false },
+    { label: tr('media.hint'), enabled: false },
   ];
 }
 ipcMain.on('media', (_e, cmd) => mediaCommand(cmd));
@@ -911,8 +925,8 @@ function setHideOnFullscreen(on) {
 }
 function fullscreenItem() {
   return process.platform === 'win32'
-    ? { label: '全画面のときは隠れる', type: 'checkbox', checked: hideOnFullscreenEnabled(), click: (item) => setHideOnFullscreen(item.checked) }
-    : { label: '全画面のときは隠れる（Windows だけ）', enabled: false };
+    ? { label: tr('menu.hideFullscreen'), type: 'checkbox', checked: hideOnFullscreenEnabled(), click: (item) => setHideOnFullscreen(item.checked) }
+    : { label: tr('menu.hideFullscreenWinOnly'), enabled: false };
 }
 
 ipcMain.on('set-ignore', (_e, ignore) => {
@@ -937,12 +951,12 @@ function autoStartEnabled() {
 function setAutoStart(on) {
   if (!app.isPackaged) return;
   app.setLoginItemSettings({ openAtLogin: on, path: process.execPath });
-  if (winAlive()) win.webContents.executeJavaScript(`flash(${JSON.stringify(on ? 'PC を付けたら出てくるね' : '自動で起動するのをやめたよ')})`).catch(() => {});
+  say(tr(on ? 'msg.autoStartOn' : 'msg.autoStartOff'));
 }
 function autoStartItem() {
   return app.isPackaged
-    ? { label: 'PC の起動時に自動で起動する', type: 'checkbox', checked: autoStartEnabled(), click: (item) => setAutoStart(item.checked) }
-    : { label: 'PC の起動時に自動で起動する（exe 版だけ）', enabled: false };
+    ? { label: tr('menu.autoStart'), type: 'checkbox', checked: autoStartEnabled(), click: (item) => setAutoStart(item.checked) }
+    : { label: tr('menu.autoStartExeOnly'), enabled: false };
 }
 
 // ---- 設定画面の言語 ----
@@ -972,13 +986,16 @@ function setLang(lang) {
     pickerWin.setTitle(tr('picker.windowTitle'));
     pickerWin.webContents.send('i18n-changed', pack);
   }
+  // マスコットの吹き出しと、タスクトレイの文字も切り替える（メニューは開くたびに作るので、そのままで変わる）
+  if (winAlive()) win.webContents.send('i18n-changed', pack);
+  updateTrayTip();
 }
 function langItem() {
   const sel = settings.lang || 'auto';
   return {
-    label: '設定画面の言語 / Language',
+    label: tr('menu.language'),
     submenu: [
-      { label: '自動（Windows に合わせる） / Auto', type: 'radio', checked: sel === 'auto', click: () => setLang('auto') },
+      { label: tr('menu.languageAuto'), type: 'radio', checked: sel === 'auto', click: () => setLang('auto') },
       { type: 'separator' },
       ...i18n.languageNames().map((l) => ({ label: l.name, type: 'radio', checked: sel === l.id, click: () => setLang(l.id) })),
     ],
@@ -991,13 +1008,13 @@ function menuTemplate() {
   const songs = listSongs();
   const template = [
     {
-      label: '曲を再生',
+      label: tr('menu.playSong'),
       submenu: songs.length
         ? songs.map((f) => ({ label: f, click: () => playFile(songPath(f)) }))
-        : [{ label: '（songs フォルダに曲がありません）', enabled: false }],
+        : [{ label: tr('menu.noSongs'), enabled: false }],
     },
     {
-      label: 'ファイルを選んで再生…',
+      label: tr('menu.playFile'),
       click: async () => {
         const r = await dialog.showOpenDialog(win, {
           properties: ['openFile'],
@@ -1006,26 +1023,26 @@ function menuTemplate() {
         if (!r.canceled && r.filePaths[0]) playFile(r.filePaths[0]);
       },
     },
-    { label: '停止', click: () => win.webContents.send('stop') },
-    { label: 'PCで流れている曲の操作', submenu: mediaMenu() },
+    { label: tr('menu.stop'), click: () => win.webContents.send('stop') },
+    { label: tr('menu.media'), submenu: mediaMenu() },
     {
-      label: '一緒に聴くモード（PCの音に乗る）',
+      label: tr('menu.listen'),
       type: 'checkbox',
       checked: !!settings.listen,
       click: (item) => setListen(item.checked),
     },
     { type: 'separator' },
-    { label: 'キャラを変える', submenu: characterMenu() },
-    { label: '自分のキャラ', submenu: customMenu() },
-    { label: '大きさ', submenu: sizeMenu() },
-    { label: 'songs フォルダを開く', click: openSongDir },
+    { label: tr('menu.character'), submenu: characterMenu() },
+    { label: tr('menu.custom'), submenu: customMenu() },
+    { label: tr('menu.size'), submenu: sizeMenu() },
+    { label: tr('menu.openSongs'), click: openSongDir },
     autoStartItem(),
     fullscreenItem(),
     langItem(),
     { type: 'separator' },
-    { label: 'アップデート', submenu: updateMenu() },
-    { label: '開発者ツール', click: () => win.webContents.openDevTools({ mode: 'detach' }) },
-    { label: '終了', click: () => app.quit() },
+    { label: tr('menu.update'), submenu: updateMenu() },
+    { label: tr('menu.devtools'), click: () => win.webContents.openDevTools({ mode: 'detach' }) },
+    { label: tr('menu.quit'), click: () => app.quit() },
   ];
   return template;
 }
@@ -1037,7 +1054,6 @@ ipcMain.on('show-menu', () => {
 // ---- タスクトレイ（画面右下の通知領域）のアイコン ----
 // 左クリック：隠していたら出す／出ていたら跳ねて返事をする。右クリック：メニュー
 let tray = null;
-const TRAY_TITLE = 'デスクトップマスコット';
 function showMascot() {
   if (!winAlive()) return;
   // 自分で出したときは、全画面中でも出す（次に全画面になるまでは隠さない）
@@ -1063,15 +1079,15 @@ function trayTemplate() {
   const visible = winAlive() && win.isVisible();
   return [
     visible
-      ? { label: '隠す', click: hideMascot }
-      : { label: '表示する', click: showMascot },
-    { label: '右下に戻す', click: resetPosition },
+      ? { label: tr('tray.hide'), click: hideMascot }
+      : { label: tr('tray.show'), click: showMascot },
+    { label: tr('tray.reset'), click: resetPosition },
     { type: 'separator' },
     ...menuTemplate(),
   ];
 }
 function updateTrayTip() {
-  if (tray) tray.setToolTip(updateReady ? `${TRAY_TITLE}（新しい版 ${updateReady} があります）` : TRAY_TITLE);
+  if (tray) tray.setToolTip(updateReady ? tr('tray.titleUpdate', { version: updateReady }) : tr('tray.title'));
 }
 function createTray() {
   try {
@@ -1152,7 +1168,7 @@ if (!gotLock) {
   app.on('second-instance', () => {
     // 隠していたら出してから知らせる
     if (winAlive() && !win.isVisible()) showMascot();
-    if (winAlive()) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
+    say(tr('msg.already'), true);
   });
 }
 
@@ -1176,10 +1192,10 @@ function setupAutoUpdate() {
   const say = (text) => {
     if (winAlive()) win.webContents.executeJavaScript(`flash(${JSON.stringify(text)})`).catch(() => {});
   };
-  updater.on('update-available', (info) => say(`新しい版 ${info.version} をダウンロード中…`));
+  updater.on('update-available', (info) => say(tr('update.downloading', { version: info.version })));
   updater.on('update-downloaded', (info) => {
     setUpdateReady(info.version);
-    say(`新しい版 ${info.version} の準備ができたよ`);
+    say(tr('update.ready', { version: info.version }));
   });
   updater.on('error', (e) => console.error('アップデートの確認に失敗:', e && e.message));
   const check = () => updater.checkForUpdates().catch(() => {});
@@ -1198,36 +1214,35 @@ ipcMain.on('update-click', async () => {
   if (!updateReady || !winAlive()) return;
   const r = await dialog.showMessageBox(win, {
     type: 'info',
-    title: 'アップデート',
-    message: `新しい版 ${updateReady} があるよ`,
-    detail: '今すぐ更新して再起動しますか？「あとで」を選ぶと、次にアプリを終了したときに更新します。',
-    buttons: ['今すぐ更新', 'あとで'],
+    title: tr('update.dialogTitle'),
+    message: tr('update.dialogMessage', { version: updateReady }),
+    detail: tr('update.dialogDetail'),
+    buttons: [tr('update.now'), tr('update.later')],
     defaultId: 0,
     cancelId: 1,
     noLink: true,
   });
   if (r.response !== 0) return;
   if (updater) updater.quitAndInstall();
-  else win.webContents.executeJavaScript('flash("（開発中なので更新はしません）")').catch(() => {});
+  else say(tr('update.dev'));
 });
 function updateMenu() {
-  const items = [{ label: `バージョン ${app.getVersion()}`, enabled: false }];
+  const items = [{ label: tr('update.version', { version: app.getVersion() }), enabled: false }];
   if (!app.isPackaged) return items;
   if (updateReady) {
-    items.push({ label: `今すぐ ${updateReady} に更新して再起動`, click: () => updater && updater.quitAndInstall() });
+    items.push({ label: tr('update.installNow', { version: updateReady }), click: () => updater && updater.quitAndInstall() });
   } else {
     items.push({
-      label: 'アップデートを確認',
+      label: tr('update.check'),
       click: () => {
         if (!updater) return;
         updater
           .checkForUpdates()
           .then((r) => {
             const latest = r && r.updateInfo && r.updateInfo.version;
-            if (latest === app.getVersion())
-              win.webContents.executeJavaScript('flash("最新の版だよ")').catch(() => {});
+            if (latest === app.getVersion()) say(tr('update.latest'));
           })
-          .catch(() => win.webContents.executeJavaScript('flash("確認できませんでした")').catch(() => {}));
+          .catch(() => say(tr('update.checkFailed')));
       },
     });
   }

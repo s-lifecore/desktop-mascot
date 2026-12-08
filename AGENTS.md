@@ -22,7 +22,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `index.html` | 画面。CSP がここにある |
 | `setup.html` / `setup.js` / `setup-preload.js` | 自分のキャラ（画像）を追加する設定画面。背景の切り抜きと、目・口の位置指定 |
 | `picker.html` / `picker.js` / `picker-preload.js` | 画像の一覧からキャラを選ぶ画面。一覧のデータは `main.js` の `pickerData()`、分け方はメニューと同じ `groupCharacters()` |
-| `i18n.js` / `i18n-renderer.js` / `locales/*.json` | 設定画面（自分のキャラ・画像の一覧）の多言語対応。メイン側が文言を読み、画面側は `data-i18n` などの属性と `t()` で差し替える。足りないキーは英語 → 日本語の順で探す |
+| `i18n.js` / `i18n-renderer.js` / `locales/*.json` | 多言語対応（日本語・English・简体中文・한국어）。メイン側は `tr('キー')`、画面側は `t('キー')` と `data-i18n` などの属性で文言を出す。足りないキーは英語 → 日本語の順で探す。組み込みキャラの名前は `names` と `t.char()` で訳す |
 | `src/vrm-view.js` / `src/live2d-view.js` | VRM・Live2D 表示部品のソース |
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |
@@ -67,8 +67,8 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 - 権利のある曲をリポジトリに入れないでください（`.gitignore` でテスト用のハミング以外は除いています）。
 - `dist/`（手元で作った exe）はコミットしません。exe は GitHub Actions が作って Releases に置きます。
 - `npm audit fix --force` は使わないでください。依存の大きな版が勝手に変わり、Live2D の表示が壊れます。重大な脆弱性への対処は `package.json` の `overrides` で行っています。
-- 文言（メニュー・メッセージ・README）は日本語です。ユーザー向けの言葉はやさしく短く書いてください。
-- 設定画面（`setup.*`・`picker.*`）に文言を足すときは、HTML や JS に直接書かず、`locales/` の**すべての言語**に同じキーを足してください。メニューと吹き出しは、今のところ日本語だけです。
+- README・コメントは日本語です。ユーザー向けの言葉はやさしく短く書いてください。
+- **ユーザーに見える文言（メニュー・吹き出し・確認の画面・設定画面）は、コードに直接書かないでください。** `locales/` の**すべての言語**に同じキーを足して、`tr()`（メイン）や `t()`（画面）で出します。開発者向けのログ（`console.*`）と HTTP のエラーは日本語のままで大丈夫です。
 
 ## 新しい版を出す手順
 

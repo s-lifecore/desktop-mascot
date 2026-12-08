@@ -107,7 +107,7 @@ async function setCharacter(name) {
       cur = { name, cfg, model: true, view };
     } catch (err) {
       console.error('モデルを読み込めませんでした:', err);
-      flash(cfg.type === 'live2d' ? 'Live2Dモデルを読み込めませんでした' : 'VRMモデルを読み込めませんでした');
+      flash(t(cfg.type === 'live2d' ? 'msg.modelFailedLive2d' : 'msg.modelFailedVrm'));
       return;
     }
   } else {
@@ -346,10 +346,10 @@ async function startListen() {
     listenStream = stream;
     listenAn = an;
     listenOn = true;
-    flash('一緒に聴くモード ON');
+    flash(t('msg.listenOn'));
   } catch (err) {
     console.error('PCの音を拾えませんでした:', err);
-    flash('PCの音を拾えませんでした');
+    flash(t('msg.listenFailed'));
     window.desk.listenFailed();
   }
 }
@@ -358,7 +358,7 @@ function stopListen() {
   if (listenStream) listenStream.getTracks().forEach((t) => t.stop());
   listenStream = null;
   listenAn = null;
-  if (listenOn) flash('一緒に聴くモード OFF');
+  if (listenOn) flash(t('msg.listenOff'));
   listenOn = false;
   nowPlaying = null;
 }
@@ -907,13 +907,15 @@ window.addEventListener('keydown', (e) => {
 // ---------- メインプロセスとのやりとり ----------
 window.desk.onPlay((song) => play(song).catch((err) => console.error('再生できません:', err)));
 window.desk.onStop(stop);
+// 言語を切り替えたら、吹き出しの文言も切り替える（t() は i18n-renderer.js）
+window.i18n.onChange((pack) => applyI18n(pack));
 
 // ダブルクリック：自分で流している曲なら止める。そうでなければ、PCで流れている曲（Spotify・YouTube など）の再生・一時停止を切り替える
 window.addEventListener('dblclick', (e) => {
   if (e.button !== 0 || !hitTest(e.clientX, e.clientY) || onBadge(e.clientX, e.clientY)) return;
   if (sources.length) {
     stop();
-    flash('■ 停止');
+    flash(t('msg.stopped'));
   } else {
     window.desk.media('toggle');
   }
