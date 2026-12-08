@@ -40,6 +40,7 @@ const BUNDLED_SONGS = path.join(__dirname, 'songs');
 const LEGACY_SONG_DIR = path.join(app.getPath('documents'), 'DesktopMascot', 'songs');
 // PowerShell は exe の中（app.asar）のファイルを読めないので、外に出しておいた方を使う
 const NOWPLAYING_PS1 = path.join(__dirname, 'nowplaying.ps1').replace('app.asar', 'app.asar.unpacked');
+const FULLSCREEN_PS1 = path.join(__dirname, 'fullscreen.ps1').replace('app.asar', 'app.asar.unpacked');
 
 let win = null;
 
@@ -756,6 +757,81 @@ function stopNowPlaying() {
   if (winAlive()) win.webContents.send('now-playing', null);
 }
 
+// ---- 全画面のときは自動で隠れる ----
+// ゲーム・動画・プレゼンなどが、キャラと同じモニターで全画面になったら隠し、終わったらまた出す。
+// 自分で「隠す」を選んでいるときは、全画面が終わっても出さない
+let fullscreenProc = null;
+let hiddenByFullscreen = false;
+let userHidden = false;
+function hideOnFullscreenEnabled() {
+  return settings.hideOnFullscreen !== false;
+}
+function startFullscreenWatch() {
+  if (process.platform !== 'win32' || fullscreenProc || !winAlive() || !hideOnFullscreenEnabled()) return;
+  // マスコットのウィンドウ番号を渡して、同じモニターかどうかを PowerShell 側で調べてもらう
+  const handle = win.getNativeWindowHandle();
+  const hwnd = handle.length >= 8 ? handle.readBigInt64LE(0).toString() : String(handle.readInt32LE(0));
+  try {
+    fullscreenProc = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', FULLSCREEN_PS1, hwnd, String(process.pid)],
+      { windowsHide: true }
+    );
+  } catch {
+    fullscreenProc = null;
+    return;
+  }
+  let buf = '';
+  fullscreenProc.stdout.setEncoding('utf8');
+  fullscreenProc.stdout.on('data', (chunk) => {
+    buf += chunk;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim();
+      buf = buf.slice(i + 1);
+      if (line === '1' || line === '0') onFullscreenChange(line === '1');
+    }
+  });
+  fullscreenProc.on('exit', () => {
+    fullscreenProc = null;
+  });
+}
+function stopFullscreenWatch() {
+  if (fullscreenProc) {
+    const p = fullscreenProc;
+    fullscreenProc = null;
+    p.removeAllListeners('exit');
+    try {
+      p.kill();
+    } catch {}
+  }
+  // 全画面で隠していたなら、見張りをやめるときに出しておく
+  if (hiddenByFullscreen) onFullscreenChange(false);
+}
+function onFullscreenChange(fullscreen) {
+  if (!winAlive()) return;
+  if (fullscreen) {
+    if (win.isVisible() && !userHidden) {
+      hiddenByFullscreen = true;
+      win.hide();
+    }
+  } else if (hiddenByFullscreen) {
+    hiddenByFullscreen = false;
+    if (!userHidden) win.showInactive();
+  }
+}
+function setHideOnFullscreen(on) {
+  settings.hideOnFullscreen = on;
+  saveSettings(settings);
+  if (on) startFullscreenWatch();
+  else stopFullscreenWatch();
+}
+function fullscreenItem() {
+  return process.platform === 'win32'
+    ? { label: '全画面のときは隠れる', type: 'checkbox', checked: hideOnFullscreenEnabled(), click: (item) => setHideOnFullscreen(item.checked) }
+    : { label: '全画面のときは隠れる（Windows だけ）', enabled: false };
+}
+
 ipcMain.on('set-ignore', (_e, ignore) => {
   if (winAlive()) win.setIgnoreMouseEvents(ignore, { forward: true });
 });
@@ -860,6 +936,7 @@ function menuTemplate() {
     { label: '大きさ', submenu: sizeMenu() },
     { label: 'songs フォルダを開く', click: openSongDir },
     autoStartItem(),
+    fullscreenItem(),
     langItem(),
     { type: 'separator' },
     { label: 'アップデート', submenu: updateMenu() },
@@ -879,6 +956,9 @@ let tray = null;
 const TRAY_TITLE = 'デスクトップマスコット';
 function showMascot() {
   if (!winAlive()) return;
+  // 自分で出したときは、全画面中でも出す（次に全画面になるまでは隠さない）
+  userHidden = false;
+  hiddenByFullscreen = false;
   if (!win.isVisible()) win.showInactive();
   win.webContents.executeJavaScript('hop()').catch(() => {});
 }
@@ -890,11 +970,16 @@ function resetPosition() {
   win.setBounds({ x: workArea.x + workArea.width - w - 24, y: workArea.y + workArea.height - h, width: w, height: h });
   showMascot();
 }
+function hideMascot() {
+  if (!winAlive()) return;
+  userHidden = true;
+  win.hide();
+}
 function trayTemplate() {
   const visible = winAlive() && win.isVisible();
   return [
     visible
-      ? { label: '隠す', click: () => winAlive() && win.hide() }
+      ? { label: '隠す', click: hideMascot }
       : { label: '表示する', click: showMascot },
     { label: '右下に戻す', click: resetPosition },
     { type: 'separator' },
@@ -976,7 +1061,7 @@ if (!gotLock) {
 } else {
   app.on('second-instance', () => {
     // 隠していたら出してから知らせる
-    if (winAlive() && !win.isVisible()) win.showInactive();
+    if (winAlive() && !win.isVisible()) showMascot();
     if (winAlive()) win.webContents.executeJavaScript('hop(); flash("もう出てるよ！")').catch(() => {});
   });
 }
@@ -1097,6 +1182,7 @@ app.whenReady().then(() => {
 
   createWindow();
   createTray();
+  startFullscreenWatch();
   startControlServer();
   // 起動したまま日付が変わったら、今日の子に交代する
   setInterval(applyCharacter, 60 * 1000);
@@ -1106,3 +1192,7 @@ app.on('window-all-closed', () => app.quit());
 // 終了・更新のときは、ウィンドウが閉じる前に曲名の取得を止める
 app.on('before-quit', stopNowPlaying);
 app.on('will-quit', stopNowPlaying);
+app.on('will-quit', () => {
+  hiddenByFullscreen = false;
+  stopFullscreenWatch();
+});

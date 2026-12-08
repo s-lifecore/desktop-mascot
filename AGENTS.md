@@ -27,6 +27,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |
 | `nowplaying.ps1` | Windows から今流れている曲名を取り出す。exe 版では asar の外に出している（`asarUnpack`） |
+| `fullscreen.ps1` | 前に出ているウィンドウが、キャラと同じモニターで全画面かを調べて `1` / `0` を出す。`main.js` の `startFullscreenWatch()` が起動し、全画面のあいだはキャラを隠す。これも `asarUnpack` に入れている |
 | `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定。`label` は「グループ名＋番号」（例：`おしゃれな女の子4`）、`kind` は `girl` / `boy` / `animal`。種類の並びと表示名は `main.js` の `CHARACTER_KINDS` |
 | `characters/*.png`・`characters/more/*.png` | キャラ画像 |
 | `songs/` | 曲。リポジトリにはテスト用のハミングだけを入れる |
@@ -54,6 +55,7 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 - 画面側で読み込めるのは、`index.html` の CSP で許可したものだけです。ユーザーのファイル（自分のキャラ、VRM、Live2D、Cubism Core）は `mascot://custom/...`・`mascot://core/...` で配信しています。`file://` は使いません。
 - `mascot://` は `userData` 配下の決まったフォルダの中だけを返します（パスの外に出ないか確認している）。この確認は外さないでください。
 - VRM と Live2D の表示部品は、どちらも同じ形の API を持ちます。`load(url)`・`update(state, dt)`・`hit(x, y, dpr)`・`headPoint()`・`dispose()` です。新しい形式を足すときも同じ形にそろえてください。
+- 隠れる理由は2つあります。自分で「隠す」を選んだとき（`userHidden`）と、全画面のとき（`hiddenByFullscreen`）です。全画面が終わって出すのは後者のときだけで、自分で隠したときは出しません。
 - 二重起動はしません（single instance lock）。2 つ目を起動すると、すでに出ている子が跳ねて知らせます。
 - 曲の置き場所は、exe 版では `%APPDATA%\DesktopMascot\songs`（`userData`）、開発中はリポジトリの `songs/` です。ドキュメントは OneDrive と同期されることが多いので使いません。起動時にフォルダを作らないでください（「songs フォルダを開く」を押したときだけ作ります）。同梱のテスト曲はコピーせず、アプリの中から直接読みます。
 
