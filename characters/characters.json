@@ -1495,5 +1495,373 @@
    86,
    114
   ]
+ },
+ "music_01": {
+  "label": "音楽好きな女の子1",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_01.png"
+ },
+ "music_02": {
+  "label": "音楽好きな女の子2",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_02.png"
+ },
+ "music_05": {
+  "label": "音楽好きな女の子3",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_05.png"
+ },
+ "music_06": {
+  "label": "音楽好きな女の子4",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_06.png"
+ },
+ "music_07": {
+  "label": "音楽好きな女の子5",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_07.png",
+  "eyes": [
+   [
+    58,
+    115
+   ],
+   [
+    99,
+    103
+   ]
+  ],
+  "eyeRx": 13,
+  "eyeRy": 11,
+  "mouth": [
+   84,
+   126
+  ]
+ },
+ "music_08": {
+  "label": "音楽好きな女の子6",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_08.png",
+  "eyes": [
+   [
+    61,
+    125
+   ],
+   [
+    103,
+    121
+   ]
+  ],
+  "eyeRx": 13,
+  "eyeRy": 11,
+  "mouth": [
+   84,
+   141
+  ]
+ },
+ "music_10": {
+  "label": "音楽好きな女の子7",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_10.png"
+ },
+ "music_16": {
+  "label": "音楽好きな女の子8",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_16.png"
+ },
+ "music_18": {
+  "label": "音楽好きな女の子9",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_18.png"
+ },
+ "music_22": {
+  "label": "音楽好きな女の子10",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_22.png",
+  "eyes": [
+   [
+    74,
+    97
+   ],
+   [
+    118,
+    95
+   ]
+  ],
+  "eyeRx": 13,
+  "eyeRy": 11,
+  "mouth": [
+   97,
+   114
+  ]
+ },
+ "music_24": {
+  "label": "音楽好きな女の子11",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_24.png"
+ },
+ "music_26": {
+  "label": "音楽好きな女の子12",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_26.png"
+ },
+ "music_27": {
+  "label": "音楽好きな女の子13",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_27.png",
+  "eyes": [
+   [
+    73,
+    102
+   ],
+   [
+    112,
+    94
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   96,
+   114
+  ]
+ },
+ "music_30": {
+  "label": "音楽好きな女の子14",
+  "kind": "girl",
+  "group": "音楽好きな女の子",
+  "file": "music/music_30.png"
+ },
+ "music_03": {
+  "label": "音楽好きな男の子1",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_03.png",
+  "eyes": [
+   [
+    68,
+    119
+   ],
+   [
+    107,
+    108
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   92,
+   130
+  ]
+ },
+ "music_04": {
+  "label": "音楽好きな男の子2",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_04.png"
+ },
+ "music_09": {
+  "label": "音楽好きな男の子3",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_09.png"
+ },
+ "music_11": {
+  "label": "音楽好きな男の子4",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_11.png"
+ },
+ "music_12": {
+  "label": "音楽好きな男の子5",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_12.png"
+ },
+ "music_13": {
+  "label": "音楽好きな男の子6",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_13.png"
+ },
+ "music_14": {
+  "label": "音楽好きな男の子7",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_14.png"
+ },
+ "music_15": {
+  "label": "音楽好きな男の子8",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_15.png"
+ },
+ "music_17": {
+  "label": "音楽好きな男の子9",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_17.png",
+  "eyes": [
+   [
+    66,
+    116
+   ],
+   [
+    106,
+    104
+   ]
+  ],
+  "eyeRx": 13,
+  "eyeRy": 11,
+  "mouth": [
+   91,
+   127
+  ]
+ },
+ "music_19": {
+  "label": "音楽好きな男の子10",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_19.png",
+  "eyes": [
+   [
+    63,
+    102
+   ],
+   [
+    98,
+    89
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   86,
+   110
+  ]
+ },
+ "music_20": {
+  "label": "音楽好きな男の子11",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_20.png"
+ },
+ "music_21": {
+  "label": "音楽好きな男の子12",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_21.png",
+  "eyes": [
+   [
+    68,
+    108
+   ],
+   [
+    108,
+    96
+   ]
+  ],
+  "eyeRx": 13,
+  "eyeRy": 11,
+  "mouth": [
+   93,
+   119
+  ]
+ },
+ "music_23": {
+  "label": "音楽好きな男の子13",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_23.png",
+  "eyes": [
+   [
+    60,
+    104
+   ],
+   [
+    99,
+    94
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   84,
+   115
+  ]
+ },
+ "music_25": {
+  "label": "音楽好きな男の子14",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_25.png",
+  "eyes": [
+   [
+    65,
+    107
+   ],
+   [
+    106,
+    100
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   88,
+   121
+  ]
+ },
+ "music_28": {
+  "label": "音楽好きな男の子15",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_28.png"
+ },
+ "music_29": {
+  "label": "音楽好きな男の子16",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_29.png",
+  "eyes": [
+   [
+    92,
+    112
+   ],
+   [
+    131,
+    106
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   114,
+   125
+  ]
+ },
+ "music_31": {
+  "label": "音楽好きな男の子17",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_31.png"
+ },
+ "music_32": {
+  "label": "音楽好きな男の子18",
+  "kind": "boy",
+  "group": "音楽好きな男の子",
+  "file": "music/music_32.png"
  }
 }
