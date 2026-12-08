@@ -919,5 +919,581 @@
   "kind": "animal",
   "group": "どうぶつ",
   "file": "more/atarashii_28.png"
+ },
+ "boy_02": {
+  "label": "制服の男の子1",
+  "kind": "boy",
+  "group": "制服の男の子",
+  "file": "boys/boy_02.png",
+  "eyes": [
+   [
+    64,
+    103
+   ],
+   [
+    105,
+    105
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   84,
+   121
+  ]
+ },
+ "boy_03": {
+  "label": "制服の男の子2",
+  "kind": "boy",
+  "group": "制服の男の子",
+  "file": "boys/boy_03.png",
+  "eyes": [
+   [
+    64,
+    107
+   ],
+   [
+    103,
+    97
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   88,
+   118
+  ]
+ },
+ "boy_10": {
+  "label": "制服の男の子3",
+  "kind": "boy",
+  "group": "制服の男の子",
+  "file": "boys/boy_10.png",
+  "eyes": [
+   [
+    67,
+    104
+   ],
+   [
+    105,
+    99
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   88,
+   117
+  ]
+ },
+ "boy_11": {
+  "label": "制服の男の子4",
+  "kind": "boy",
+  "group": "制服の男の子",
+  "file": "boys/boy_11.png",
+  "eyes": [
+   [
+    65,
+    104
+   ],
+   [
+    103,
+    94
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   88,
+   115
+  ]
+ },
+ "boy_01": {
+  "label": "おしゃれな男の子1",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_01.png",
+  "eyes": [
+   [
+    62,
+    108
+   ],
+   [
+    102,
+    100
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   85,
+   121
+  ]
+ },
+ "boy_04": {
+  "label": "おしゃれな男の子2",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_04.png"
+ },
+ "boy_05": {
+  "label": "おしゃれな男の子3",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_05.png"
+ },
+ "boy_07": {
+  "label": "おしゃれな男の子4",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_07.png",
+  "eyes": [
+   [
+    65,
+    105
+   ],
+   [
+    104,
+    100
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   87,
+   119
+  ]
+ },
+ "boy_08": {
+  "label": "おしゃれな男の子5",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_08.png"
+ },
+ "boy_09": {
+  "label": "おしゃれな男の子6",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_09.png",
+  "eyes": [
+   [
+    64,
+    105
+   ],
+   [
+    102,
+    95
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   87,
+   116
+  ]
+ },
+ "boy_12": {
+  "label": "おしゃれな男の子7",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_12.png"
+ },
+ "boy_13": {
+  "label": "おしゃれな男の子8",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_13.png"
+ },
+ "boy_14": {
+  "label": "おしゃれな男の子9",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_14.png",
+  "eyes": [
+   [
+    68,
+    103
+   ],
+   [
+    105,
+    92
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   91,
+   113
+  ]
+ },
+ "boy_16": {
+  "label": "おしゃれな男の子10",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_16.png",
+  "eyes": [
+   [
+    68,
+    104
+   ],
+   [
+    106,
+    96
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   90,
+   116
+  ]
+ },
+ "boy_17": {
+  "label": "おしゃれな男の子11",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_17.png",
+  "eyes": [
+   [
+    62,
+    117
+   ],
+   [
+    100,
+    107
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   85,
+   128
+  ]
+ },
+ "boy_18": {
+  "label": "おしゃれな男の子12",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_18.png"
+ },
+ "boy_19": {
+  "label": "おしゃれな男の子13",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_19.png",
+  "eyes": [
+   [
+    66,
+    106
+   ],
+   [
+    102,
+    95
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   89,
+   116
+  ]
+ },
+ "boy_20": {
+  "label": "おしゃれな男の子14",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_20.png",
+  "eyes": [
+   [
+    67,
+    103
+   ],
+   [
+    105,
+    92
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   91,
+   113
+  ]
+ },
+ "boy_21": {
+  "label": "おしゃれな男の子15",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_21.png",
+  "eyes": [
+   [
+    68,
+    102
+   ],
+   [
+    105,
+    95
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   89,
+   114
+  ]
+ },
+ "boy_22": {
+  "label": "おしゃれな男の子16",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_22.png",
+  "eyes": [
+   [
+    68,
+    107
+   ],
+   [
+    104,
+    94
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   91,
+   116
+  ]
+ },
+ "boy_32": {
+  "label": "おしゃれな男の子17",
+  "kind": "boy",
+  "group": "おしゃれな男の子",
+  "file": "boys/boy_32.png",
+  "eyes": [
+   [
+    62,
+    99
+   ],
+   [
+    98,
+    91
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   83,
+   110
+  ]
+ },
+ "boy_06": {
+  "label": "元気な男の子1",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_06.png"
+ },
+ "boy_15": {
+  "label": "元気な男の子2",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_15.png",
+  "eyes": [
+   [
+    66,
+    104
+   ],
+   [
+    104,
+    96
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   88,
+   116
+  ]
+ },
+ "boy_23": {
+  "label": "元気な男の子3",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_23.png",
+  "eyes": [
+   [
+    62,
+    101
+   ],
+   [
+    98,
+    90
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   85,
+   111
+  ]
+ },
+ "boy_24": {
+  "label": "元気な男の子4",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_24.png",
+  "eyes": [
+   [
+    57,
+    94
+   ],
+   [
+    91,
+    85
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   78,
+   104
+  ]
+ },
+ "boy_25": {
+  "label": "元気な男の子5",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_25.png",
+  "eyes": [
+   [
+    75,
+    110
+   ],
+   [
+    115,
+    100
+   ]
+  ],
+  "eyeRx": 12,
+  "eyeRy": 10,
+  "mouth": [
+   99,
+   122
+  ]
+ },
+ "boy_26": {
+  "label": "元気な男の子6",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_26.png",
+  "eyes": [
+   [
+    62,
+    102
+   ],
+   [
+    98,
+    91
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   85,
+   112
+  ]
+ },
+ "boy_27": {
+  "label": "元気な男の子7",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_27.png",
+  "eyes": [
+   [
+    80,
+    97
+   ],
+   [
+    115,
+    88
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   101,
+   107
+  ]
+ },
+ "boy_28": {
+  "label": "元気な男の子8",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_28.png",
+  "eyes": [
+   [
+    64,
+    102
+   ],
+   [
+    101,
+    92
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   87,
+   113
+  ]
+ },
+ "boy_29": {
+  "label": "元気な男の子9",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_29.png",
+  "eyes": [
+   [
+    58,
+    104
+   ],
+   [
+    94,
+    98
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   79,
+   116
+  ]
+ },
+ "boy_30": {
+  "label": "元気な男の子10",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_30.png"
+ },
+ "boy_31": {
+  "label": "元気な男の子11",
+  "kind": "boy",
+  "group": "元気な男の子",
+  "file": "boys/boy_31.png",
+  "eyes": [
+   [
+    64,
+    103
+   ],
+   [
+    101,
+    94
+   ]
+  ],
+  "eyeRx": 11,
+  "eyeRy": 9,
+  "mouth": [
+   86,
+   114
+  ]
  }
 }

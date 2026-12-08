@@ -29,7 +29,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `nowplaying.ps1` | Windows のメディア操作（SMTC）で、今流れている曲名を JSON で出す。標準入力に `toggle` / `play` / `pause` / `next` / `prev` / `refresh` を1行ずつ書くと曲を操作し、`{"result":…,"ok":…}` を返す。アプリの起動中はずっと動かしておく（一緒に聴くモードとは関係なく）。標準入力が閉じたら終わる。exe 版では asar の外に出している（`asarUnpack`） |
 | `fullscreen.ps1` | 前に出ているウィンドウが、キャラと同じモニターで全画面かを調べて `1` / `0` を出す。`main.js` の `startFullscreenWatch()` が起動し、全画面のあいだはキャラを隠す。これも `asarUnpack` に入れている |
 | `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定。`label` は「グループ名＋番号」（例：`おしゃれな女の子4`）、`kind` は `girl` / `boy` / `animal`。種類の並びと表示名は `main.js` の `CHARACTER_KINDS` |
-| `characters/*.png`・`characters/more/*.png` | キャラ画像 |
+| `characters/*.png`・`characters/more/*.png`・`characters/boys/*.png` | キャラ画像（`boys/` は男の子） |
 | `songs/` | 曲。リポジトリにはテスト用のハミングだけを入れる |
 | `assets/tray.ico` / `assets/tray.png` | タスクトレイのアイコン（Windows は .ico、それ以外は .png） |
 | `.github/workflows/release.yml` | `v*` タグの push で exe を作り、Releases に公開する |
@@ -64,6 +64,7 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 
 - **Live2D Cubism Core（`live2dcubismcore*.js`）をリポジトリや exe に入れないでください。** Live2D 社のライセンスの都合で、ユーザーが自分でダウンロードしたものをアプリから読み込む形にしています（`main.js` の `ensureCubismCore`）。
 - **既存の作品のキャラクター（アニメ・ゲームなど）の画像を追加しないでください。** 組み込みキャラはオリジナルだけです。
+- キャラ画像を足すときは、既存の作品に似ていないか、ブランドのロゴ（靴・服・帽子など）や、作った道具の透かし・署名が入っていないかを確かめてください。目を閉じている・ウインク・メガネの子は、まばたきの絵がずれるので「揺れのみ」（`eyes` を書かない）にします。
 - 権利のある曲をリポジトリに入れないでください（`.gitignore` でテスト用のハミング以外は除いています）。
 - `dist/`（手元で作った exe）はコミットしません。exe は GitHub Actions が作って Releases に置きます。
 - `npm audit fix --force` は使わないでください。依存の大きな版が勝手に変わり、Live2D の表示が壊れます。重大な脆弱性への対処は `package.json` の `overrides` で行っています。
