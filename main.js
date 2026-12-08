@@ -693,8 +693,8 @@ function setListen(on) {
   saveSettings(settings);
   if (!winAlive()) return;
   win.webContents.executeJavaScript(on ? 'startListen()' : 'stopListen()', true).catch(() => {});
-  if (on) startNowPlaying();
-  else stopNowPlaying();
+  // 曲名と曲の操作の見張り役は、一緒に聴くモードと関係なくずっと動かしておく。オンにしたら今の曲名をもう一度もらう
+  if (on) mediaSend('refresh');
 }
 
 ipcMain.on('renderer-ready', () => {
@@ -706,7 +706,6 @@ ipcMain.on('renderer-ready', () => {
 ipcMain.on('listen-failed', () => {
   settings.listen = false;
   saveSettings(settings);
-  stopNowPlaying();
 });
 
 // 今流れている曲名を Windows から教えてもらう（Windowsのみ・取れなくても動作には影響なし）
@@ -734,7 +733,11 @@ function startNowPlaying() {
       if (!line) continue;
       try {
         const info = JSON.parse(line);
-        if (winAlive()) win.webContents.send('now-playing', info);
+        if ('result' in info) onMediaResult(info);
+        else {
+          lastMedia = info;
+          if (winAlive()) win.webContents.send('now-playing', info);
+        }
       } catch {}
     }
   });
@@ -742,6 +745,72 @@ function startNowPlaying() {
     nowPlayingProc = null;
   });
 }
+// ---- 曲の操作をキャラから ----
+// Windows のメディア操作（音量ボタンで出るパネルと同じ仕組み）で、Spotify・YouTube など今の曲を操作する。
+// nowplaying.ps1 に1行ずつ命令を書くと、結果が {"result":"next","ok":true} の形で返ってくる
+let lastMedia = null; // 今の曲の情報 { title, artist, app, status }
+let mediaBefore = null; // 命令を送ったときの再生状態（「再生」「一時停止」どちらになったかを言うため）
+const MEDIA_CMDS = ['toggle', 'play', 'pause', 'next', 'prev'];
+function mediaSend(cmd) {
+  if (!nowPlayingProc || !nowPlayingProc.stdin || nowPlayingProc.stdin.destroyed) return false;
+  try {
+    nowPlayingProc.stdin.write(cmd + '\n');
+    return true;
+  } catch {
+    return false;
+  }
+}
+function mediaCommand(cmd) {
+  if (!MEDIA_CMDS.includes(cmd)) return false;
+  if (process.platform !== 'win32') {
+    say('曲の操作は Windows だけです');
+    return false;
+  }
+  startNowPlaying();
+  mediaBefore = lastMedia && lastMedia.status;
+  if (!mediaSend(cmd)) {
+    say('曲を操作できませんでした');
+    return false;
+  }
+  return true;
+}
+function onMediaResult(r) {
+  if (!r.ok) {
+    say('いま操作できる曲がないよ');
+    return;
+  }
+  const wasPlaying = mediaBefore === 'Playing';
+  const msg = {
+    toggle: wasPlaying ? '⏸ 一時停止' : '▶ 再生',
+    play: '▶ 再生',
+    pause: '⏸ 一時停止',
+    next: '⏭ 次の曲',
+    prev: '⏮ 前の曲',
+  }[r.result];
+  if (msg) say(msg, true);
+}
+// 吹き出しで知らせる（hop を付けると跳ねて返事もする）
+function say(text, hop) {
+  if (!winAlive()) return;
+  win.webContents.executeJavaScript(`${hop ? 'hop();' : ''}flash(${JSON.stringify(text)})`).catch(() => {});
+}
+function mediaMenu() {
+  if (process.platform !== 'win32') return [{ label: '（Windows だけ）', enabled: false }];
+  const m = lastMedia && lastMedia.status !== 'None' ? lastMedia : null;
+  const playing = m && m.status === 'Playing';
+  const title = m && m.title ? `${m.title}${m.artist ? ' / ' + m.artist : ''}` : '（いま流れている曲はありません）';
+  return [
+    { label: title.length > 40 ? title.slice(0, 39) + '…' : title, enabled: false },
+    { type: 'separator' },
+    { label: playing ? '⏸ 一時停止' : '▶ 再生', enabled: !!m, click: () => mediaCommand('toggle') },
+    { label: '⏭ 次の曲', enabled: !!m, click: () => mediaCommand('next') },
+    { label: '⏮ 前の曲', enabled: !!m, click: () => mediaCommand('prev') },
+    { type: 'separator' },
+    { label: 'キャラをダブルクリックすると、再生・一時停止を切り替えます', enabled: false },
+  ];
+}
+ipcMain.on('media', (_e, cmd) => mediaCommand(cmd));
+
 // ウィンドウがまだ使えるか（終了・更新の途中では、win が残っていても中身は壊れていることがある）
 function winAlive() {
   return !!win && !win.isDestroyed() && !win.webContents.isDestroyed();
@@ -938,6 +1007,7 @@ function menuTemplate() {
       },
     },
     { label: '停止', click: () => win.webContents.send('stop') },
+    { label: 'PCで流れている曲の操作', submenu: mediaMenu() },
     {
       label: '一緒に聴くモード（PCの音に乗る）',
       type: 'checkbox',
@@ -1030,6 +1100,12 @@ function startControlServer() {
       res.end(JSON.stringify(body));
     };
     if (url.pathname === '/songs') return send(200, listSongs());
+    if (url.pathname === '/media') {
+      // 例：/media?cmd=toggle（toggle / play / pause / next / prev）
+      const cmd = url.searchParams.get('cmd') || 'toggle';
+      if (!MEDIA_CMDS.includes(cmd)) return send(400, { error: `cmd は ${MEDIA_CMDS.join(' / ')} のどれかです` });
+      return send(mediaCommand(cmd) ? 200 : 503, { cmd });
+    }
     if (url.pathname === '/stop') {
       win.webContents.send('stop');
       return send(200, { ok: true });
@@ -1197,6 +1273,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   watchPower();
+  startNowPlaying();
   startFullscreenWatch();
   startControlServer();
   // 起動したまま日付が変わったら、今日の子に交代する

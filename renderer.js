@@ -907,6 +907,17 @@ window.addEventListener('keydown', (e) => {
 // ---------- メインプロセスとのやりとり ----------
 window.desk.onPlay((song) => play(song).catch((err) => console.error('再生できません:', err)));
 window.desk.onStop(stop);
+
+// ダブルクリック：自分で流している曲なら止める。そうでなければ、PCで流れている曲（Spotify・YouTube など）の再生・一時停止を切り替える
+window.addEventListener('dblclick', (e) => {
+  if (e.button !== 0 || !hitTest(e.clientX, e.clientY) || onBadge(e.clientX, e.clientY)) return;
+  if (sources.length) {
+    stop();
+    flash('■ 停止');
+  } else {
+    window.desk.media('toggle');
+  }
+});
 // キャラが変わるときは設定を読み直す（自分のキャラを追加・直したときに、新しい設定を使うため）
 window.desk.onSetCharacter(async (name) => {
   try {
