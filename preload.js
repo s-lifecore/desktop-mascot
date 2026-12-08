@@ -17,5 +17,6 @@ contextBridge.exposeInMainWorld('desk', {
   onSetCharacter: (cb) => ipcRenderer.on('set-character', (_e, name) => cb(name)),
   onNowPlaying: (cb) => ipcRenderer.on('now-playing', (_e, info) => cb(info)),
   onUpdateReady: (cb) => ipcRenderer.on('update-ready', (_e, version) => cb(version)),
+  onPower: (cb) => ipcRenderer.on('power', (_e, info) => cb(info)),
   updateClick: () => ipcRenderer.send('update-click'),
 });

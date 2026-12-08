@@ -55,6 +55,7 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 - 画面側で読み込めるのは、`index.html` の CSP で許可したものだけです。ユーザーのファイル（自分のキャラ、VRM、Live2D、Cubism Core）は `mascot://custom/...`・`mascot://core/...` で配信しています。`file://` は使いません。
 - `mascot://` は `userData` 配下の決まったフォルダの中だけを返します（パスの外に出ないか確認している）。この確認は外さないでください。
 - VRM と Live2D の表示部品は、どちらも同じ形の API を持ちます。`load(url)`・`update(state, dt)`・`hit(x, y, dpr)`・`headPoint()`・`dispose()` です。新しい形式を足すときも同じ形にそろえてください。
+- **省電力**：隠れているあいだ（`power.paused`）は `frame()` が何もせず、AudioContext と「一緒に聴くモード」の録音も止めます（自分の曲が流れているときは音を止めないよう AudioContext はそのまま）。曲がないときは描く回数を `IDLE_FPS`（電池は `BATTERY_IDLE_FPS`）に減らします。**動きの計算（バネ）は1フレームごとに進む作りなので、毎フレーム計算して、描くのだけを間引いています**（描かないフレームは `skipCtx` に描く）。`frame()` を間引いて呼ぶように変えると、動きが遅くなるので注意してください。
 - 隠れる理由は2つあります。自分で「隠す」を選んだとき（`userHidden`）と、全画面のとき（`hiddenByFullscreen`）です。全画面が終わって出すのは後者のときだけで、自分で隠したときは出しません。
 - 二重起動はしません（single instance lock）。2 つ目を起動すると、すでに出ている子が跳ねて知らせます。
 - 曲の置き場所は、exe 版では `%APPDATA%\DesktopMascot\songs`（`userData`）、開発中はリポジトリの `songs/` です。ドキュメントは OneDrive と同期されることが多いので使いません。起動時にフォルダを作らないでください（「songs フォルダを開く」を押したときだけ作ります）。同梱のテスト曲はコピーせず、アプリの中から直接読みます。

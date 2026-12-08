@@ -3,7 +3,10 @@
 'use strict';
 
 const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+const realCtx = canvas.getContext('2d');
+// 省電力：描かないフレームは、1×1 の見えないキャンバスに描かせて、本物の画面は書き換えない
+const skipCtx = new OffscreenCanvas(1, 1).getContext('2d');
+let ctx = realCtx;
 const nowEl = document.getElementById('now');
 
 let W = 0, H = 0, dpr = 1;
@@ -602,9 +605,41 @@ function drawMouth(open, round) {
   ctx.stroke();
 }
 
+// ---------- 省電力 ----------
+// 見えないあいだ（隠した・全画面で隠れた）は、描くのも音の解析も休む。
+// 見えていても、曲がなくて動きが少ないときは、描く回数を減らす（動きの計算は毎回して、描くのだけ間引く）
+const IDLE_FPS = 30; // 曲がないときに描く回数（1秒あたり）
+const BATTERY_IDLE_FPS = 20; // 電池で動いているときは、もう少し減らす
+const power = { paused: false, battery: false };
+function setPaused(paused) {
+  if (power.paused === paused) return;
+  power.paused = paused;
+  // PCの音を拾うのも休む（許可はそのまま。戻ったらすぐ再開できる）
+  if (listenStream) listenStream.getAudioTracks().forEach((t) => (t.enabled = !paused));
+  if (paused) {
+    // 自分の曲が流れているときは、音を止めないように AudioContext はそのまま
+    if (!sources.length) actx.suspend().catch(() => {});
+  } else {
+    actx.resume().catch(() => {});
+    frame.last = performance.now(); // 休んでいたあいだの時間で、動きが飛ばないように
+  }
+}
+window.desk.onPower((info) => {
+  if ('battery' in info) power.battery = !!info.battery;
+  if ('paused' in info) setPaused(!!info.paused);
+});
+document.addEventListener('visibilitychange', () => setPaused(document.hidden));
+
 // ---------- 毎フレームの描画 ----------
 function frame(now) {
   requestAnimationFrame(frame);
+  if (power.paused) return;
+  // 前のフレームで動きが大きかった（曲・ドラッグ・拡大縮小）なら毎回描く。そうでなければ間引く
+  const gap = frame.active ? 0 : 1000 / (power.battery ? BATTERY_IDLE_FPS : IDLE_FPS);
+  const draw = now - (frame.drawn || 0) >= gap - 4;
+  ctx = draw ? realCtx : skipCtx;
+  if (draw) frame.drawn = now;
+  frame.modelDt = frame.modelDt || 0;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   if (!cur) return;
@@ -619,6 +654,7 @@ function frame(now) {
   // 一緒に聴くモードで音楽が鳴っているか（少し粘らせて、曲間の一瞬の無音で止まらないように）
   if (!singing && listenOn && a.rms > 0.01) musicUntil = now + 1500;
   const grooving = !singing && listenOn && now < musicUntil;
+  frame.active = singing || grooving || !!drag || Math.abs(zoom.target - zoom.x) > 0.002;
   updateLabel(now, grooving);
 
   // 拍が来たら、跳ねる力を足して、揺れる向きを反対にする
@@ -695,6 +731,11 @@ function frame(now) {
   // ---- 2D・3Dモデルの子 ----
   if (cur.model) {
     const view = cur.view;
+    // モデルは描くときにまとめて時間を進める（間引いたフレームの分も足す）
+    frame.modelDt += dt;
+    if (!draw) return;
+    const mdt = Math.min(0.1, frame.modelDt);
+    frame.modelDt = 0;
     view.update(
       {
         w: W,
@@ -716,7 +757,7 @@ function frame(now) {
         mouth: clamp(m, 0, 1),
         round: ex.round && !singing,
       },
-      dt
+      mdt
     );
     if (notes.length) {
       const head = view.headPoint() || { x: W / 2, y: H * 0.2 };

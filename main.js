@@ -13,6 +13,7 @@ const {
   protocol,
   net,
   Tray,
+  powerMonitor,
 } = require('electron');
 const { pathToFileURL } = require('url');
 const path = require('path');
@@ -808,6 +809,19 @@ function stopFullscreenWatch() {
   // 全画面で隠していたなら、見張りをやめるときに出しておく
   if (hiddenByFullscreen) onFullscreenChange(false);
 }
+// ---- 省電力 ----
+// 見えないあいだは画面側に休んでもらう。電池で動いているときは、曲がないときの描く回数を減らしてもらう
+function sendPower(info) {
+  if (winAlive()) win.webContents.send('power', info);
+}
+function watchPower() {
+  win.on('hide', () => sendPower({ paused: true }));
+  win.on('show', () => sendPower({ paused: false }));
+  win.webContents.on('did-finish-load', () => sendPower({ battery: powerMonitor.isOnBatteryPower() }));
+  powerMonitor.on('on-battery', () => sendPower({ battery: true }));
+  powerMonitor.on('on-ac', () => sendPower({ battery: false }));
+}
+
 function onFullscreenChange(fullscreen) {
   if (!winAlive()) return;
   if (fullscreen) {
@@ -1182,6 +1196,7 @@ app.whenReady().then(() => {
 
   createWindow();
   createTray();
+  watchPower();
   startFullscreenWatch();
   startControlServer();
   // 起動したまま日付が変わったら、今日の子に交代する
