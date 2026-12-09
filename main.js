@@ -1296,20 +1296,36 @@ function setupAutoUpdate() {
     say(tr('update.ready', { version: info.version }));
   });
   updater.on('error', (e) => console.error('アップデートの確認に失敗:', e && e.message));
-  // 起動して10秒後に1回。そのあとは「最後に確認してから6時間たったら」確認する。
-  // 1分ごとに時計を見るので、スリープしていた時間も数える（戻ったときに6時間たっていれば、すぐ確認する）。
-  // 手で「アップデートを確認」を押したときも、そこから数え直す
-  lastUpdateCheck = Date.now(); // 起動直後の確認と、1分ごとの見張りが重ならないように
+  // 起動して10秒後に1回。そのあとは、毎日 0時・6時・12時・18時の00分に確認する。
+  // 1分ごとに時計を見て、まだ確認していない決まった時刻を過ぎていたら確認する。
+  // そのため、スリープ中に決まった時刻を過ぎたときは、戻ってすぐ確認する。
+  // 手で「アップデートを確認」を押しても、決まった時刻は変わらない
+  lastUpdateSlot = updateSlotAtOrBefore(Date.now()); // 起動直後の確認で、今の時間帯のぶんは済んだことにする
   setTimeout(() => checkForUpdate().catch(() => {}), 10 * 1000);
   setInterval(() => {
-    if (Date.now() - lastUpdateCheck >= UPDATE_CHECK_INTERVAL) checkForUpdate().catch(() => {});
+    const slot = updateSlotAtOrBefore(Date.now());
+    if (slot <= lastUpdateSlot) return;
+    lastUpdateSlot = slot;
+    checkForUpdate().catch(() => {});
   }, 60 * 1000);
 }
-const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000; // 6時間
-let lastUpdateCheck = 0; // 最後に確認した時刻（自動でも手でも）
+const UPDATE_CHECK_HOURS = [0, 6, 12, 18]; // 自動で確認する時刻（どれも00分）
+let lastUpdateSlot = 0; // 最後に確認を済ませた「決まった時刻」
+// t より前（t ちょうども含む）で、いちばん近い決まった時刻
+function updateSlotAtOrBefore(t) {
+  const d = new Date(t);
+  const h = [...UPDATE_CHECK_HOURS].reverse().find((x) => x <= d.getHours());
+  if (h === undefined) {
+    // 0時より前はないので、ここには来ない（念のため前の日の最後の時刻）
+    d.setDate(d.getDate() - 1);
+    d.setHours(UPDATE_CHECK_HOURS[UPDATE_CHECK_HOURS.length - 1], 0, 0, 0);
+  } else {
+    d.setHours(h, 0, 0, 0);
+  }
+  return d.getTime();
+}
 function checkForUpdate() {
   if (!updater) return Promise.resolve(null);
-  lastUpdateCheck = Date.now();
   return updater.checkForUpdates();
 }
 let updateReady = null;
