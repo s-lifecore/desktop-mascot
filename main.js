@@ -21,6 +21,13 @@ const fs = require('fs');
 const http = require('http');
 const { spawn } = require('child_process');
 const i18n = require('./i18n');
+const housekeeping = require('./housekeeping');
+
+// ---- キャッシュをためない ----
+// このアプリはネットのページを開かないので、ブラウザのキャッシュはほとんど要らない。
+// 置き場所の大きさを小さく決めておき、GPU のシェーダーも保存しない（毎回作り直すが、絵が少ないので一瞬で終わる）
+app.commandLine.appendSwitch('disk-cache-size', String(1024 * 1024));
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 
 // 外部から再生指示を送ったときに、クリックなしですぐ音を鳴らせるようにする
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -195,7 +202,7 @@ function openSetup(job) {
     height: 800,
     title: tr('setup.windowTitle'),
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'setup-preload.js') },
+    webPreferences: { preload: path.join(__dirname, 'setup-preload.js'), spellcheck: false },
   });
   setupWin.loadFile(path.join(__dirname, 'setup.html'));
   setupWin.webContents.once('did-finish-load', () => setupWin.webContents.send('setup-load', job));
@@ -393,7 +400,7 @@ function openPicker() {
     minHeight: 360,
     title: tr('picker.windowTitle'),
     autoHideMenuBar: true,
-    webPreferences: { preload: path.join(__dirname, 'picker-preload.js') },
+    webPreferences: { preload: path.join(__dirname, 'picker-preload.js'), spellcheck: false },
   });
   pickerWin.loadFile(path.join(__dirname, 'picker.html'));
   pickerWin.on('closed', () => (pickerWin = null));
@@ -680,6 +687,7 @@ function createWindow() {
     backgroundColor: '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
+      spellcheck: false,
     },
   });
   win.setAlwaysOnTop(true, 'screen-saver');
@@ -1165,11 +1173,26 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
+  // 起動してすぐ（GPU や画面が動き出す前）に、古いキャッシュやクラッシュの記録を片付ける。
+  // 二重起動のときは、先に動いている方が使っているので触らない
+  housekeeping.cleanAtStartup(app.getPath('userData'));
   app.on('second-instance', () => {
     // 隠していたら出してから知らせる
     if (winAlive() && !win.isVisible()) showMascot();
     say(tr('msg.already'), true);
   });
+}
+
+// ---- 片付け（キャッシュ・使われていないファイル・入れ終わったアップデート） ----
+function tidyUp() {
+  const ses = session.defaultSession;
+  // 文字を打つ欄で、スペルチェックの辞書をダウンロードしてためないように
+  ses.setSpellCheckerEnabled(false);
+  housekeeping.cleanSession(ses);
+  const removed = housekeeping.cleanCustomDir(customDir(), loadCustom());
+  if (removed.length) console.log('使われていない自分のキャラのファイルを片付けました:', removed.join(', '));
+  // ダウンロード中のアップデートは消さない（新しい版のものは残る）
+  if (app.isPackaged && !updateReady) housekeeping.cleanUpdaterCache(process.resourcesPath, app.getVersion());
 }
 
 // ---- 自動アップデート（exe として入れたときだけ） ----
@@ -1252,6 +1275,9 @@ function updateMenu() {
 app.whenReady().then(() => {
   if (!gotLock) return;
   settings = loadSettings();
+  tidyUp();
+  // 何日も起動しっぱなしでもたまらないように、1日1回片付ける
+  setInterval(tidyUp, housekeeping.DAY);
   // 曲フォルダは起動時には作らない（「songs フォルダを開く」を押したときに作る）
   migrateLegacySongs();
   registerMascotProtocol();

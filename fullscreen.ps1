@@ -67,6 +67,10 @@ public static class FsCheck {
 [FsCheck]::Init()
 $last = ''
 while ($true) {
+  # マスコットが終わっていたら（落ちたときも）、自分も終わる（PowerShell が残り続けないように）
+  if ($MascotPid -ne 0) {
+    try { [System.Diagnostics.Process]::GetProcessById($MascotPid) | Out-Null } catch { exit 0 }
+  }
   try {
     $now = if ([FsCheck]::IsFullscreen($MascotHwnd, $MascotPid)) { '1' } else { '0' }
     if ($now -ne $last) {

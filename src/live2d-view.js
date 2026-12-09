@@ -31,7 +31,8 @@ export function createLive2dView(canvas, dpr) {
     const m = await Live2DModel.from(url, { autoInteract: false, autoUpdate: false });
     if (model) {
       app.stage.removeChild(model);
-      model.destroy();
+      // テクスチャも一緒に消さないと、モデルを替えるたびに GPU のメモリにたまる
+      model.destroy({ children: true, texture: true, baseTexture: true });
     }
     model = m;
     m.anchor.set(0.5, 1); // 足元（下のまん中）を基準にする
@@ -101,7 +102,7 @@ export function createLive2dView(canvas, dpr) {
   function dispose() {
     if (model) {
       app.stage.removeChild(model);
-      model.destroy();
+      model.destroy({ children: true, texture: true, baseTexture: true });
       model = null;
     }
     app.render();

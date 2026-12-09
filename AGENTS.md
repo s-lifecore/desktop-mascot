@@ -23,6 +23,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `setup.html` / `setup.js` / `setup-preload.js` | 自分のキャラ（画像）を追加する設定画面。背景の切り抜きと、目・口の位置指定 |
 | `picker.html` / `picker.js` / `picker-preload.js` | 画像の一覧からキャラを選ぶ画面。一覧のデータは `main.js` の `pickerData()`、分け方はメニューと同じ `groupCharacters()` |
 | `i18n.js` / `i18n-renderer.js` / `locales/*.json` | 多言語対応（日本語・English・简体中文・한국어）。メイン側は `tr('キー')`、画面側は `t('キー')` と `data-i18n` などの属性で文言を出す。足りないキーは英語 → 日本語の順で探す。組み込みキャラの名前は `names` と `t.char()` で訳す |
+| `housekeeping.js` | キャッシュ・クラッシュの記録・入れ終わったアップデート・使われていない自分のキャラのファイルの片付け。`main.js` の `tidyUp()` が起動時と1日1回呼ぶ。起動直後の `cleanAtStartup()` は、二重起動の確認が済んでから（GPU が動き出す前に）呼ぶ |
 | `src/vrm-view.js` / `src/live2d-view.js` | VRM・Live2D 表示部品のソース |
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |
@@ -57,6 +58,7 @@ npm run dist           # 手元で exe を作る（dist/ にできる。Windows 
 - VRM と Live2D の表示部品は、どちらも同じ形の API を持ちます。`load(url)`・`update(state, dt)`・`hit(x, y, dpr)`・`headPoint()`・`dispose()` です。新しい形式を足すときも同じ形にそろえてください。
 - **省電力**：隠れているあいだ（`power.paused`）は `frame()` が何もせず、AudioContext と「一緒に聴くモード」の録音も止めます（自分の曲が流れているときは音を止めないよう AudioContext はそのまま）。曲がないときは描く回数を `IDLE_FPS`（電池は `BATTERY_IDLE_FPS`）に減らします。**動きの計算（バネ）は1フレームごとに進む作りなので、毎フレーム計算して、描くのだけを間引いています**（描かないフレームは `skipCtx` に描く）。`frame()` を間引いて呼ぶように変えると、動きが遅くなるので注意してください。
 - 隠れる理由は2つあります。自分で「隠す」を選んだとき（`userHidden`）と、全画面のとき（`hiddenByFullscreen`）です。全画面が終わって出すのは後者のときだけで、自分で隠したときは出しません。
+- **ためない**：キャッシュの片付けは `housekeeping.js` に集めています。新しく何かを保存するときは、要らなくなったら消す仕組みも一緒に作ってください（設定・自分のキャラ・Cubism Core・曲は消さない）。キャラを切り替えたら前の絵（`ImageBitmap` は `close()`、Live2D はテクスチャごと `destroy`）を手放します。裏で動かす PowerShell は、アプリが終わったら自分も終わるように作ります（`nowplaying.ps1` は標準入力が閉じたら、`fullscreen.ps1` はアプリのプロセスがなくなったら終わる）。
 - 二重起動はしません（single instance lock）。2 つ目を起動すると、すでに出ている子が跳ねて知らせます。
 - 曲の置き場所は、exe 版では `%APPDATA%\DesktopMascot\songs`（`userData`）、開発中はリポジトリの `songs/` です。ドキュメントは OneDrive と同期されることが多いので使いません。起動時にフォルダを作らないでください（「songs フォルダを開く」を押したときだけ作ります）。同梱のテスト曲はコピーせず、アプリの中から直接読みます。
 

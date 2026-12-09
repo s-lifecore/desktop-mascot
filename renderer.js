@@ -94,6 +94,10 @@ function showModelCanvas(kind) {
 }
 
 let loadingName = null;
+// 前の子の絵は、もう描かないので手放す（ImageBitmap は手放さないと、切り替えるたびにメモリに残りやすい）
+function releaseImage(c) {
+  if (c && c.img && typeof c.img.close === 'function') c.img.close();
+}
 async function setCharacter(name) {
   const cfg = config[name];
   if (!cfg) return;
@@ -104,6 +108,7 @@ async function setCharacter(name) {
       await view.load('mascot://custom/' + cfg.file.split('/').map(encodeURIComponent).join('/'));
       if (loadingName !== name) return;
       showModelCanvas(cfg.type);
+      releaseImage(cur);
       cur = { name, cfg, model: true, view };
     } catch (err) {
       console.error('モデルを読み込めませんでした:', err);
@@ -114,9 +119,14 @@ async function setCharacter(name) {
     const bytes = await window.desk.getCharacterImage(name);
     if (!bytes || loadingName !== name) return; // 連続で切り替えたときは最後の1回だけ反映
     const next = await prepareCharacter(name, bytes);
-    if (loadingName !== name) return;
+    if (loadingName !== name) {
+      next.img.close(); // 間に合わなかった方は、使わないのですぐ手放す
+      return;
+    }
     showModelCanvas(null);
+    const prev = cur;
     cur = next;
+    if (prev !== next) releaseImage(prev);
   }
   window.desk.characterShown(name);
   hop(); // 切り替えたら軽く跳ねる
