@@ -135,6 +135,63 @@
  "update.check": "检查更新",
  "update.latest": "已经是最新版本了",
  "update.checkFailed": "无法检查",
+ "menu.timeComments": "按时间说句话",
+ "comment.greet.morning": [
+  "早上好！今天也请多关照",
+  "早安～先喝一杯水吧",
+  "早上好！祝你今天顺利"
+ ],
+ "comment.greet.noon": [
+  "你好！吃过午饭了吗？",
+  "你好！上午辛苦了"
+ ],
+ "comment.greet.afternoon": [
+  "你好！下午也一起加油吧",
+  "你好。歇口气慢慢来吧"
+ ],
+ "comment.greet.evening": [
+  "晚上好！今天也辛苦了",
+  "晚上好。晚上悠闲一点吧"
+ ],
+ "comment.greet.night": [
+  "晚上好。夜里慢慢来吧",
+  "晚上好！还要再努力一下吗？"
+ ],
+ "comment.greet.late": [
+  "这么晚还没睡吗？别太勉强哦",
+  "是夜猫子呢。别熬太晚哦"
+ ],
+ "comment.hour.morning": [
+  "{h}点了。今天的安排确认了吗？",
+  "{h}点了！伸个懒腰吧",
+  "{h}点了。呼吸一下早晨的空气吧"
+ ],
+ "comment.hour.noon": [
+  "{h}点了！午饭时间到了",
+  "{h}点了。休息一下吧"
+ ],
+ "comment.hour.afternoon": [
+  "{h}点了。让眼睛休息一下吧",
+  "{h}点了！来点零食吗？",
+  "{h}点了。别忘了喝水哦"
+ ],
+ "comment.hour.evening": [
+  "{h}点了。今天也辛苦了",
+  "{h}点了！晚饭吃什么呢",
+  "{h}点了。回想一下今天做到的事吧"
+ ],
+ "comment.hour.night": [
+  "{h}点了。准备休息吧",
+  "{h}点了！明天的准备做好了吗？"
+ ],
+ "comment.hour.late": [
+  "{h}点了…该睡觉了吧？",
+  "{h}点了。别熬夜太久哦"
+ ],
+ "comment.back": [
+  "欢迎回来！",
+  "欢迎回来～我一直在等你"
+ ],
  "names": {
   "シンプルな女の子": "简约女孩",
   "おしゃれな女の子": "时尚女孩",

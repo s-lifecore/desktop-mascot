@@ -135,6 +135,63 @@
  "update.check": "Check for updates",
  "update.latest": "You're on the latest version",
  "update.checkFailed": "Couldn't check",
+ "menu.timeComments": "Time-of-day chat",
+ "comment.greet.morning": [
+  "Good morning! Let's have a nice day",
+  "Morning~ How about a glass of water first?",
+  "Good morning! Hope today goes well"
+ ],
+ "comment.greet.noon": [
+  "Hi! Have you had lunch yet?",
+  "Hi! Good work this morning"
+ ],
+ "comment.greet.afternoon": [
+  "Hi! Let's keep going this afternoon",
+  "Hi. Let's take it easy and keep going"
+ ],
+ "comment.greet.evening": [
+  "Good evening! Great work today",
+  "Good evening. Let's relax tonight"
+ ],
+ "comment.greet.night": [
+  "Good evening. Let's take it slow tonight",
+  "Good evening! One more push?"
+ ],
+ "comment.greet.late": [
+  "Still up at this hour? Don't push yourself",
+  "A night owl, huh? Don't stay up too late"
+ ],
+ "comment.hour.morning": [
+  "It's {h}:00. Checked today's plans?",
+  "It's {h}:00! Time for a big stretch",
+  "It's {h}:00. Take a breath of morning air"
+ ],
+ "comment.hour.noon": [
+  "It's {h}:00! Lunchtime",
+  "It's {h}:00. Let's take a break"
+ ],
+ "comment.hour.afternoon": [
+  "It's {h}:00. Rest your eyes a little",
+  "It's {h}:00! Snack time?",
+  "It's {h}:00. Don't forget to drink water"
+ ],
+ "comment.hour.evening": [
+  "It's {h}:00. Great work today",
+  "It's {h}:00! What's for dinner?",
+  "It's {h}:00. Think of what you got done today"
+ ],
+ "comment.hour.night": [
+  "It's {h}:00. Time to start winding down",
+  "It's {h}:00! Ready for tomorrow?"
+ ],
+ "comment.hour.late": [
+  "It's {h}:00… maybe time for bed?",
+  "It's {h}:00. Don't stay up too late"
+ ],
+ "comment.back": [
+  "Welcome back!",
+  "Welcome back~ I was waiting"
+ ],
  "names": {
   "シンプルな女の子": "Simple girl",
   "おしゃれな女の子": "Stylish girl",

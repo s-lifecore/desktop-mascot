@@ -23,6 +23,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `setup.html` / `setup.js` / `setup-preload.js` | 自分のキャラ（画像）を追加する設定画面。背景の切り抜きと、目・口の位置指定 |
 | `picker.html` / `picker.js` / `picker-preload.js` | 画像の一覧からキャラを選ぶ画面。一覧のデータは `main.js` の `pickerData()`、分け方はメニューと同じ `groupCharacters()` |
 | `i18n.js` / `i18n-renderer.js` / `locales/*.json` | 多言語対応（日本語・English・简体中文・한국어）。メイン側は `tr('キー')`、画面側は `t('キー')` と `data-i18n` などの属性で文言を出す。足りないキーは英語 → 日本語の順で探す。組み込みキャラの名前は `names` と `t.char()` で訳す |
+| 時間でひとこと | `main.js` の `COMMENT_SLOTS`（時間帯）と `sayComment()`。文言は `locales/*.json` の `comment.greet.*`・`comment.hour.*`・`comment.back`（**配列**で、何通りか入れる。`{h}` は時）。画面側は `onComment` で受けて吹き出しにする |
 | `housekeeping.js` | キャッシュ・クラッシュの記録・入れ終わったアップデート・使われていない自分のキャラのファイルの片付け。`main.js` の `tidyUp()` が起動時と1日1回呼ぶ。起動直後の `cleanAtStartup()` は、二重起動の確認が済んでから（GPU が動き出す前に）呼ぶ |
 | `src/vrm-view.js` / `src/live2d-view.js` | VRM・Live2D 表示部品のソース |
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |

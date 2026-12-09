@@ -376,10 +376,20 @@ function stopListen() {
 // 頭の上の吹き出し：自分の曲 > PCで流れている曲名 > 一時メッセージ
 let flashText = null;
 let flashUntil = 0;
-function flash(text) {
+function flash(text, ms = 2500) {
   flashText = text;
-  flashUntil = performance.now() + 2500;
+  flashUntil = performance.now() + ms;
 }
+
+// ---- 時間でひとこと（言う内容とタイミングは main.js が決める） ----
+// 自分の曲を歌っているあいだは曲名が出ているので、言わない
+window.desk.onComment((text) => {
+  if (sources.length || power.paused) return;
+  hop();
+  startExpr('smile', 1800);
+  // 長い文は横に流れるので、そのぶん長めに出しておく（頭で2秒止まる＋流れる時間）
+  flash(text, Math.max(4500, 2600 + text.length * 260));
+});
 let currentSong = null;
 function updateLabel(now, musicOn) {
   let text = null;

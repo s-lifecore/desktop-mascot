@@ -18,6 +18,7 @@ contextBridge.exposeInMainWorld('desk', {
   onNowPlaying: (cb) => ipcRenderer.on('now-playing', (_e, info) => cb(info)),
   onUpdateReady: (cb) => ipcRenderer.on('update-ready', (_e, version) => cb(version)),
   onPower: (cb) => ipcRenderer.on('power', (_e, info) => cb(info)),
+  onComment: (cb) => ipcRenderer.on('comment', (_e, text) => cb(text)),
   // PCで流れている曲の操作（'toggle' / 'play' / 'pause' / 'next' / 'prev'）
   media: (cmd) => ipcRenderer.send('media', cmd),
   updateClick: () => ipcRenderer.send('update-click'),

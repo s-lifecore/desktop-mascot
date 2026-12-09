@@ -724,6 +724,11 @@ ipcMain.on('renderer-ready', () => {
   if (updateReady && winAlive()) win.webContents.send('update-ready', updateReady);
   // 最初から「一緒に聴くモード」をオンにする（メニューでオフにしたら、次からはオフのまま）
   if (settings.listen !== false) setListen(true);
+  // 起動したときのあいさつ（画面を読み直したときは言わない）
+  if (!greeted) {
+    greeted = true;
+    setTimeout(greet, 3500);
+  }
 });
 ipcMain.on('listen-failed', () => {
   settings.listen = false;
@@ -931,6 +936,75 @@ function setHideOnFullscreen(on) {
   if (on) startFullscreenWatch();
   else stopFullscreenWatch();
 }
+// ---- 時間でひとこと ----
+// 起動したとき（あいさつ）・毎時0分（時間帯のひとこと）・スリープや画面ロックから戻ったとき（おかえり）に、吹き出しで話す。
+// 文言は locales の comment.* に、時間帯ごとに何通りか入れてある（同じ言葉が続かないように選ぶ）
+const COMMENT_SLOTS = [
+  [5, 10, 'morning'],
+  [11, 13, 'noon'],
+  [14, 17, 'afternoon'],
+  [18, 21, 'evening'],
+  [22, 23, 'night'],
+  [0, 4, 'late'],
+];
+let lastComment = '';
+let lastHourSaid = -1;
+let greeted = false;
+function timeCommentsEnabled() {
+  return settings.timeComments !== false;
+}
+function commentSlot(h) {
+  const s = COMMENT_SLOTS.find(([a, b]) => h >= a && h <= b);
+  return s ? s[2] : 'morning';
+}
+function commentLines(key) {
+  const v = i18n.strings(currentLang())[key];
+  return Array.isArray(v) ? v : [];
+}
+function sayComment(key, vars) {
+  // 隠れているとき（自分で隠した・全画面）は話さない
+  if (!timeCommentsEnabled() || !winAlive() || !win.isVisible()) return false;
+  const lines = commentLines(key);
+  if (!lines.length) return false;
+  const choices = lines.length > 1 ? lines.filter((l) => l !== lastComment) : lines;
+  const line = choices[Math.floor(Math.random() * choices.length)];
+  lastComment = line;
+  const text = String(line).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ''));
+  win.webContents.send('comment', text);
+  return true;
+}
+function greet() {
+  sayComment(`comment.greet.${commentSlot(new Date().getHours())}`);
+}
+// 30秒ごとに時計を見て、0分になったら話す（スリープから戻ったときにずれても、次の0分から合う）
+function startCommentClock() {
+  lastHourSaid = new Date().getHours();
+  setInterval(() => {
+    const d = new Date();
+    const h = d.getHours();
+    if (d.getMinutes() === 0 && h !== lastHourSaid) {
+      lastHourSaid = h;
+      sayComment(`comment.hour.${commentSlot(h)}`, { h });
+    }
+  }, 30 * 1000);
+  // しばらく離れていたら「おかえり」
+  const back = () => setTimeout(() => sayComment('comment.back'), 2000);
+  powerMonitor.on('resume', back);
+  powerMonitor.on('unlock-screen', back);
+}
+function timeCommentsItem() {
+  return {
+    label: tr('menu.timeComments'),
+    type: 'checkbox',
+    checked: timeCommentsEnabled(),
+    click: (item) => {
+      settings.timeComments = item.checked;
+      saveSettings(settings);
+      if (item.checked) greet();
+    },
+  };
+}
+
 function fullscreenItem() {
   return process.platform === 'win32'
     ? { label: tr('menu.hideFullscreen'), type: 'checkbox', checked: hideOnFullscreenEnabled(), click: (item) => setHideOnFullscreen(item.checked) }
@@ -1046,6 +1120,7 @@ function menuTemplate() {
     { label: tr('menu.openSongs'), click: openSongDir },
     autoStartItem(),
     fullscreenItem(),
+    timeCommentsItem(),
     langItem(),
     { type: 'separator' },
     { label: tr('menu.update'), submenu: updateMenu() },
@@ -1314,6 +1389,7 @@ app.whenReady().then(() => {
   createWindow();
   createTray();
   watchPower();
+  startCommentClock();
   startNowPlaying();
   startFullscreenWatch();
   startControlServer();

@@ -45,5 +45,6 @@ npm run dist
 
 - `src/` を編集したら必ず `npm run build:vendor` を実行して `vendor/` を同期します。
 - ユーザーに表示する文章はコードに直接書かず、`locales/` の4言語すべてにキーを追加します。
+- 時間でひとことの文言は `locales/*.json` の `comment.*` に配列で入っています。時間帯の区切りは `main.js` の `COMMENT_SLOTS` です。
 - 新しいファイルやキャッシュを保存する場合は、不要になったときの整理方法も用意します。
 - `dist/` の exe はコミットしません。配布物は GitHub Actions が作ります。
