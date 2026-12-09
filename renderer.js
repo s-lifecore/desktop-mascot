@@ -370,7 +370,7 @@ function stopListen() {
   listenAn = null;
   if (listenOn) flash(t('msg.listenOff'));
   listenOn = false;
-  nowPlaying = null;
+  // 曲名は一緒に聴くモードと関係なく出すので、ここでは消さない
 }
 
 // 頭の上の吹き出し：自分の曲 > PCで流れている曲名 > 一時メッセージ
@@ -391,11 +391,13 @@ window.desk.onComment((text) => {
   flash(text, Math.max(4500, 2600 + text.length * 260));
 });
 let currentSong = null;
-function updateLabel(now, musicOn) {
+function updateLabel(now) {
   let text = null;
   if (currentSong) text = '♪ ' + currentSong;
   else if (now < flashUntil) text = flashText;
-  else if (listenOn && musicOn && nowPlaying && nowPlaying.status === 'Playing' && nowPlaying.title) {
+  // Windows が「再生中」と言っていれば出す。PCのスピーカーから音が出ているかは見ない
+  // （スマホで流している Spotify を PC から見ているとき（Spotify Connect など）は、PCから音が出ないため）
+  else if (nowPlaying && nowPlaying.status === 'Playing' && nowPlaying.title) {
     text = '♪ ' + nowPlaying.title + (nowPlaying.artist ? ' / ' + nowPlaying.artist : '');
   }
   if (text) {
@@ -675,7 +677,7 @@ function frame(now) {
   if (!singing && listenOn && a.rms > 0.01) musicUntil = now + 1500;
   const grooving = !singing && listenOn && now < musicUntil;
   frame.active = singing || grooving || !!drag || Math.abs(zoom.target - zoom.x) > 0.002;
-  updateLabel(now, grooving);
+  updateLabel(now);
 
   // 拍が来たら、跳ねる力を足して、揺れる向きを反対にする
   if (a.beat) {
