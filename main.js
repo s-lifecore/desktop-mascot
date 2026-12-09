@@ -1296,9 +1296,21 @@ function setupAutoUpdate() {
     say(tr('update.ready', { version: info.version }));
   });
   updater.on('error', (e) => console.error('アップデートの確認に失敗:', e && e.message));
-  const check = () => updater.checkForUpdates().catch(() => {});
-  setTimeout(check, 10 * 1000);
-  setInterval(check, 6 * 60 * 60 * 1000); // 6時間ごと
+  // 起動して10秒後に1回。そのあとは「最後に確認してから6時間たったら」確認する。
+  // 1分ごとに時計を見るので、スリープしていた時間も数える（戻ったときに6時間たっていれば、すぐ確認する）。
+  // 手で「アップデートを確認」を押したときも、そこから数え直す
+  lastUpdateCheck = Date.now(); // 起動直後の確認と、1分ごとの見張りが重ならないように
+  setTimeout(() => checkForUpdate().catch(() => {}), 10 * 1000);
+  setInterval(() => {
+    if (Date.now() - lastUpdateCheck >= UPDATE_CHECK_INTERVAL) checkForUpdate().catch(() => {});
+  }, 60 * 1000);
+}
+const UPDATE_CHECK_INTERVAL = 6 * 60 * 60 * 1000; // 6時間
+let lastUpdateCheck = 0; // 最後に確認した時刻（自動でも手でも）
+function checkForUpdate() {
+  if (!updater) return Promise.resolve(null);
+  lastUpdateCheck = Date.now();
+  return updater.checkForUpdates();
 }
 let updateReady = null;
 // 新しい版の準備ができたら、画面側に「！」を出してもらう
@@ -1334,8 +1346,7 @@ function updateMenu() {
       label: tr('update.check'),
       click: () => {
         if (!updater) return;
-        updater
-          .checkForUpdates()
+        checkForUpdate()
           .then((r) => {
             const latest = r && r.updateInfo && r.updateInfo.version;
             if (latest === app.getVersion()) say(tr('update.latest'));
