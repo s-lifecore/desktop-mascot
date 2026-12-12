@@ -56,8 +56,6 @@
  "menu.languageAuto": "自动（跟随 Windows）/ Auto",
  "menu.autoStart": "开机时自动启动",
  "menu.autoStartExeOnly": "开机时自动启动（仅限安装版）",
- "menu.hideFullscreen": "全屏时隐藏",
- "menu.hideFullscreenWinOnly": "全屏时隐藏（仅限 Windows）",
  "media.windowsOnly": "（仅限 Windows）",
  "media.nothing": "（现在没有正在播放的歌曲）",
  "media.play": "▶ 播放",
@@ -192,6 +190,10 @@
   "欢迎回来！",
   "欢迎回来～我一直在等你"
  ],
+ "menu.hideWhen": "隐藏的时机",
+ "menu.hideWhen.presentation": "演示时（PowerPoint 幻灯片放映等）",
+ "menu.hideWhen.full": "其他全屏（视频、游戏等）",
+ "menu.hideWhenWinOnly": "隐藏的时机（仅限 Windows）",
  "names": {
   "シンプルな女の子": "简约女孩",
   "おしゃれな女の子": "时尚女孩",

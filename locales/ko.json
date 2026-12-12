@@ -56,8 +56,6 @@
  "menu.languageAuto": "자동 (Windows에 맞춤) / Auto",
  "menu.autoStart": "PC를 켤 때 자동으로 실행",
  "menu.autoStartExeOnly": "PC를 켤 때 자동으로 실행 (설치 버전만)",
- "menu.hideFullscreen": "전체 화면일 때 숨기기",
- "menu.hideFullscreenWinOnly": "전체 화면일 때 숨기기 (Windows만)",
  "media.windowsOnly": "(Windows만)",
  "media.nothing": "(지금 재생 중인 노래가 없습니다)",
  "media.play": "▶ 재생",
@@ -192,6 +190,10 @@
   "어서 와!",
   "어서 와~ 기다렸어"
  ],
+ "menu.hideWhen": "숨는 때",
+ "menu.hideWhen.presentation": "프레젠테이션 중 (PowerPoint 슬라이드 쇼 등)",
+ "menu.hideWhen.full": "그 밖의 전체 화면 (동영상, 게임 등)",
+ "menu.hideWhenWinOnly": "숨는 때 (Windows만)",
  "names": {
   "シンプルな女の子": "심플한 여자아이",
   "おしゃれな女の子": "세련된 여자아이",

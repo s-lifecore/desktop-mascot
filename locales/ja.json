@@ -56,8 +56,6 @@
  "menu.languageAuto": "自動（Windows に合わせる） / Auto",
  "menu.autoStart": "PC の起動時に自動で起動する",
  "menu.autoStartExeOnly": "PC の起動時に自動で起動する（exe 版だけ）",
- "menu.hideFullscreen": "全画面のときは隠れる",
- "menu.hideFullscreenWinOnly": "全画面のときは隠れる（Windows だけ）",
  "media.windowsOnly": "（Windows だけ）",
  "media.nothing": "（いま流れている曲はありません）",
  "media.play": "▶ 再生",
@@ -192,5 +190,9 @@
   "おかえり！",
   "おかえり〜。待ってたよ"
  ],
+ "menu.hideWhen": "隠れるとき",
+ "menu.hideWhen.presentation": "プレゼンテーション中（PowerPoint のスライドショーなど）",
+ "menu.hideWhen.full": "そのほかの全画面（動画・ゲームなど）",
+ "menu.hideWhenWinOnly": "隠れるとき（Windows だけ）",
  "names": {}
 }

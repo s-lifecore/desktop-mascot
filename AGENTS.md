@@ -29,7 +29,7 @@ Windows のデスクトップにミニキャラを常駐させる Electron ア�
 | `vendor/*.js` | `src/` を esbuild でまとめたもの。**画面はこちらを読む** |
 | `player.js` | ターミナルから曲を流すプレイヤー（操作用サーバーを呼ぶ） |
 | `nowplaying.ps1` | Windows のメディア操作（SMTC）で、今流れている曲名を JSON で出す。標準入力に `toggle` / `play` / `pause` / `next` / `prev` / `refresh` を1行ずつ書くと曲を操作し、`{"result":…,"ok":…}` を返す。アプリの起動中はずっと動かしておく（一緒に聴くモードとは関係なく）。標準入力が閉じたら終わる。exe 版では asar の外に出している（`asarUnpack`） |
-| `fullscreen.ps1` | 前に出ているウィンドウが、キャラと同じモニターで全画面かを調べて `1` / `0` を出す。`main.js` の `startFullscreenWatch()` が起動し、全画面のあいだはキャラを隠す。これも `asarUnpack` に入れている |
+| `fullscreen.ps1` | 前に出ているウィンドウを調べて `presentation`（プレゼン中。どのモニターでも）・`full`（キャラと同じモニターのそのほかの全画面）・`0` を出す。`main.js` の `startFullscreenWatch()` が起動し、`settings.hideDuring` でオンになっている種類のときだけキャラを隠す。これも `asarUnpack` に入れている |
 | `characters/characters.json` | 組み込みキャラの一覧と、目・口の位置などの設定。`label` は「グループ名＋番号」（例：`おしゃれな女の子4`）、`kind` は `girl` / `boy` / `animal`。種類の並びと表示名は `main.js` の `CHARACTER_KINDS` |
 | `characters/*.png`・`characters/more/*.png`・`characters/boys/*.png`・`characters/music/*.png` | キャラ画像（`boys/` は男の子、`music/` はヘッドホンの子たち。女の子も男の子もいる） |
 | `songs/` | 曲。リポジトリにはテスト用のハミングだけを入れる |

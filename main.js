@@ -854,14 +854,23 @@ function stopNowPlaying() {
   if (winAlive()) win.webContents.send('now-playing', null);
 }
 
-// ---- 全画面のときは自動で隠れる ----
-// ゲーム・動画・プレゼンなどが、キャラと同じモニターで全画面になったら隠し、終わったらまた出す。
+// ---- 全画面・プレゼンテーションのときは自動で隠れる ----
+// fullscreen.ps1 が「presentation」（プレゼン中）・「full」（そのほかの全画面）・「0」を知らせてくる。
+// どちらのときに隠れるかは、メニューの「隠れるとき」で別々に選べる（settings.hideDuring）。
 // 自分で「隠す」を選んでいるときは、全画面が終わっても出さない
 let fullscreenProc = null;
 let hiddenByFullscreen = false;
 let userHidden = false;
-function hideOnFullscreenEnabled() {
+let fullscreenKind = '0'; // 今の状態（設定を変えたときに、すぐ見直せるように覚えておく）
+const HIDE_KINDS = ['presentation', 'full'];
+function hideDuring(kind) {
+  const h = settings.hideDuring;
+  if (h && typeof h[kind] === 'boolean') return h[kind];
+  // 0.11 までの「全画面のときは隠れる」をオフにしていた人は、どちらもオフから始める
   return settings.hideOnFullscreen !== false;
+}
+function hideOnFullscreenEnabled() {
+  return HIDE_KINDS.some(hideDuring);
 }
 function startFullscreenWatch() {
   if (process.platform !== 'win32' || fullscreenProc || !winAlive() || !hideOnFullscreenEnabled()) return;
@@ -886,7 +895,7 @@ function startFullscreenWatch() {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim();
       buf = buf.slice(i + 1);
-      if (line === '1' || line === '0') onFullscreenChange(line === '1');
+      if (line === '0' || HIDE_KINDS.includes(line)) onFullscreenChange(line);
     }
   });
   fullscreenProc.on('exit', () => {
@@ -903,7 +912,7 @@ function stopFullscreenWatch() {
     } catch {}
   }
   // 全画面で隠していたなら、見張りをやめるときに出しておく
-  if (hiddenByFullscreen) onFullscreenChange(false);
+  if (hiddenByFullscreen) onFullscreenChange('0');
 }
 // ---- 省電力 ----
 // 見えないあいだは画面側に休んでもらう。電池で動いているときは、曲がないときの描く回数を減らしてもらう
@@ -918,9 +927,11 @@ function watchPower() {
   powerMonitor.on('on-ac', () => sendPower({ battery: false }));
 }
 
-function onFullscreenChange(fullscreen) {
+function onFullscreenChange(kind) {
   if (!winAlive()) return;
-  if (fullscreen) {
+  fullscreenKind = kind;
+  const hide = kind !== '0' && hideDuring(kind);
+  if (hide) {
     if (win.isVisible() && !userHidden) {
       hiddenByFullscreen = true;
       win.hide();
@@ -930,11 +941,17 @@ function onFullscreenChange(fullscreen) {
     if (!userHidden) win.showInactive();
   }
 }
-function setHideOnFullscreen(on) {
-  settings.hideOnFullscreen = on;
+function setHideDuring(kind, on) {
+  settings.hideDuring = Object.fromEntries(HIDE_KINDS.map((k) => [k, hideDuring(k)]));
+  settings.hideDuring[kind] = on;
+  delete settings.hideOnFullscreen;
   saveSettings(settings);
-  if (on) startFullscreenWatch();
-  else stopFullscreenWatch();
+  if (hideOnFullscreenEnabled()) {
+    startFullscreenWatch();
+    onFullscreenChange(fullscreenKind); // 今まさに全画面なら、すぐ隠す／出す
+  } else {
+    stopFullscreenWatch();
+  }
 }
 // ---- 時間でひとこと ----
 // 起動したとき（あいさつ）・毎時0分（時間帯のひとこと）・スリープや画面ロックから戻ったとき（おかえり）に、吹き出しで話す。
@@ -1006,9 +1023,16 @@ function timeCommentsItem() {
 }
 
 function fullscreenItem() {
-  return process.platform === 'win32'
-    ? { label: tr('menu.hideFullscreen'), type: 'checkbox', checked: hideOnFullscreenEnabled(), click: (item) => setHideOnFullscreen(item.checked) }
-    : { label: tr('menu.hideFullscreenWinOnly'), enabled: false };
+  if (process.platform !== 'win32') return { label: tr('menu.hideWhenWinOnly'), enabled: false };
+  return {
+    label: tr('menu.hideWhen'),
+    submenu: HIDE_KINDS.map((k) => ({
+      label: tr(`menu.hideWhen.${k}`),
+      type: 'checkbox',
+      checked: hideDuring(k),
+      click: (item) => setHideDuring(k, item.checked),
+    })),
+  };
 }
 
 ipcMain.on('set-ignore', (_e, ignore) => {

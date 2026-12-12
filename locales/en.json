@@ -56,8 +56,6 @@
  "menu.languageAuto": "Auto (match Windows)",
  "menu.autoStart": "Start when the PC starts",
  "menu.autoStartExeOnly": "Start when the PC starts (installed version only)",
- "menu.hideFullscreen": "Hide during full screen",
- "menu.hideFullscreenWinOnly": "Hide during full screen (Windows only)",
  "media.windowsOnly": "(Windows only)",
  "media.nothing": "(Nothing is playing)",
  "media.play": "▶ Play",
@@ -192,6 +190,10 @@
   "Welcome back!",
   "Welcome back~ I was waiting"
  ],
+ "menu.hideWhen": "Hide when",
+ "menu.hideWhen.presentation": "Presenting (PowerPoint slide shows, etc.)",
+ "menu.hideWhen.full": "Other full screen (videos, games, etc.)",
+ "menu.hideWhenWinOnly": "Hide when (Windows only)",
  "names": {
   "シンプルな女の子": "Simple girl",
   "おしゃれな女の子": "Stylish girl",
